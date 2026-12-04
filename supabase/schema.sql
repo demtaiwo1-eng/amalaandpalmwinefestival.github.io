@@ -362,7 +362,8 @@ begin
       and (event_id is null or event_id=v_type.event_id)
       and (starts_at is null or now()>=starts_at)
       and (ends_at is null or now()<=ends_at)
-      and (max_redemptions is null or redemptions<max_redemptions);
+      and (max_redemptions is null or redemptions<max_redemptions)
+    for update;
     if not found then raise exception 'promotion_invalid'; end if;
     if v_promo.requires_interest and not exists(select 1 from public.guest_interests gi where gi.user_id=p_user_id and gi.event_id=v_type.event_id) then
       raise exception 'interest_registration_required';
@@ -509,7 +510,7 @@ create policy "approved products are public" on public.vendor_products for selec
 create policy "vendor owner manages products" on public.vendor_products for all to authenticated using (exists(select 1 from public.vendors v where v.id=vendor_id and v.owner_user_id=auth.uid() and v.status='approved')) with check (exists(select 1 from public.vendors v where v.id=vendor_id and v.owner_user_id=auth.uid() and v.status='approved'));
 
 create policy "approved vendor media is public" on public.vendor_media for select to anon,authenticated using ((moderation_status='approved' and exists(select 1 from public.vendors v where v.id=vendor_id and v.status='approved')) or exists(select 1 from public.vendors v where v.id=vendor_id and v.owner_user_id=auth.uid()) or private.current_role()='organizer');
-create policy "vendor owner adds media" on public.vendor_media for insert to authenticated with check (exists(select 1 from public.vendors v where v.id=vendor_id and v.owner_user_id=auth.uid()));
+create policy "vendor owner adds pending media" on public.vendor_media for insert to authenticated with check (moderation_status='pending' and exists(select 1 from public.vendors v where v.id=vendor_id and v.owner_user_id=auth.uid()));
 create policy "organizer moderates media" on public.vendor_media for all to authenticated using (private.current_role()='organizer') with check (private.current_role()='organizer');
 
 create policy "active ticket types visible" on public.ticket_types for select to anon,authenticated using (is_active=true or private.current_role()='organizer');
@@ -528,7 +529,7 @@ create policy "users add items to own pending orders" on public.order_items for 
 create policy "users read own payments" on public.payments for select to authenticated using (user_id=auth.uid() or private.current_role()='organizer');
 create policy "ticket owners and organizers read tickets" on public.tickets for select to authenticated using (user_id=auth.uid() or private.current_role()='organizer');
 create policy "owners manage social connections" on public.social_connections for select to authenticated using (owner_user_id=auth.uid() or private.current_role()='organizer');
-create policy "owners request social connection" on public.social_connections for insert to authenticated with check (owner_user_id=auth.uid());
+create policy "owners request social connection" on public.social_connections for insert to authenticated with check (owner_user_id=auth.uid() and status='pending');
 create policy "vendor owners see shop orders" on public.vendor_orders for select to authenticated using (customer_user_id=auth.uid() or exists(select 1 from public.vendors v where v.id=vendor_id and v.owner_user_id=auth.uid()) or private.current_role()='organizer');
 create policy "customers create vendor orders" on public.vendor_orders for insert to authenticated with check (customer_user_id=auth.uid() and status='pending');
 create policy "vendor order items visible to parties" on public.vendor_order_items for select to authenticated using (exists(select 1 from public.vendor_orders o where o.id=vendor_order_id and (o.customer_user_id=auth.uid() or exists(select 1 from public.vendors v where v.id=o.vendor_id and v.owner_user_id=auth.uid()) or private.current_role()='organizer')));
@@ -570,7 +571,7 @@ grant select,insert,update on public.vendors to authenticated;
 grant select,insert,update,delete on public.vendor_products,public.vendor_media to authenticated;
 grant select,insert on public.guest_interests,public.vendor_interests to authenticated;
 grant select on public.orders,public.order_items to authenticated;
-grant select,insert on public.vendor_orders,public.vendor_order_items to authenticated;
+grant select on public.vendor_orders,public.vendor_order_items to authenticated;
 grant select on public.payments,public.tickets,public.social_connections,public.audit_logs to authenticated;
 grant select,insert on public.performer_applications to authenticated;
 grant select,insert,update,delete on public.programme_items to authenticated;
