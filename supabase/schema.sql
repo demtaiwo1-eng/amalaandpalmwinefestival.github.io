@@ -60,8 +60,10 @@ create table public.vendor_packages (
   advance_deadline timestamptz,
   quantity_limit integer check (quantity_limit is null or quantity_limit >= 0),
   sold_count integer not null default 0 check (sold_count >= 0),
+  reserved_count integer not null default 0 check (reserved_count >= 0),
   is_active boolean not null default false,
-  created_at timestamptz not null default now()
+  created_at timestamptz not null default now(),
+  check (quantity_limit is null or sold_count + reserved_count <= quantity_limit)
 );
 
 create table public.vendor_enrollments (
@@ -412,6 +414,81 @@ end;
 $;
 revoke all on function private.create_ticket_order(uuid,uuid,integer,text) from public,anon,authenticated;
 grant execute on function private.create_ticket_order(uuid,uuid,integer,text) to service_role;
+
+
+create or replace function private.create_vendor_enrollment(p_user_id uuid,p_vendor_id uuid,p_package_id uuid)
+returns table(enrollment_id uuid,total_kobo bigint,discount_kobo bigint)
+language plpgsql security definer set search_path=''
+as $
+declare v_vendor public.vendors%rowtype; v_package public.vendor_packages%rowtype; v_discount bigint:=0; v_enrollment uuid;
+begin
+  select * into v_vendor from public.vendors where id=p_vendor_id and owner_user_id=p_user_id for update;
+  if not found or v_vendor.status not in ('pending','approved') then raise exception 'vendor_application_required'; end if;
+  select * into v_package from public.vendor_packages where id=p_package_id and is_active=true for update;
+  if not found then raise exception 'vendor_package_unavailable'; end if;
+  if v_package.quantity_limit is not null and v_package.sold_count+v_package.reserved_count>=v_package.quantity_limit then raise exception 'vendor_package_sold_out'; end if;
+  if v_package.advance_deadline is not null and now()<=v_package.advance_deadline then
+    v_discount:=floor(v_package.fee_kobo*v_package.advance_discount_percent/100);
+  end if;
+  update public.vendor_packages set reserved_count=reserved_count+1 where id=v_package.id;
+  insert into public.vendor_enrollments(vendor_id,package_id,user_id,base_fee_kobo,discount_kobo,total_kobo)
+  values(v_vendor.id,v_package.id,p_user_id,v_package.fee_kobo,v_discount,v_package.fee_kobo-v_discount)
+  returning id into v_enrollment;
+  return query select v_enrollment,v_package.fee_kobo-v_discount,v_discount;
+end;
+$;
+revoke all on function private.create_vendor_enrollment(uuid,uuid,uuid) from public,anon,authenticated;
+grant execute on function private.create_vendor_enrollment(uuid,uuid,uuid) to service_role;
+create or replace function public.create_vendor_enrollment(p_user_id uuid,p_vendor_id uuid,p_package_id uuid)
+returns table(enrollment_id uuid,total_kobo bigint,discount_kobo bigint)
+language sql security invoker set search_path=''
+as $ select * from private.create_vendor_enrollment(p_user_id,p_vendor_id,p_package_id) $;
+revoke all on function public.create_vendor_enrollment(uuid,uuid,uuid) from public,anon,authenticated;
+grant execute on function public.create_vendor_enrollment(uuid,uuid,uuid) to service_role;
+
+create or replace function private.finalize_vendor_enrollment(p_enrollment_id uuid,p_reference text,p_amount_kobo bigint,p_payload jsonb)
+returns void language plpgsql security definer set search_path=''
+as $
+declare v_enrollment public.vendor_enrollments%rowtype;
+begin
+  select * into v_enrollment from public.vendor_enrollments where id=p_enrollment_id for update;
+  if not found then raise exception 'vendor_enrollment_not_found'; end if;
+  if v_enrollment.status='paid' then return; end if;
+  if v_enrollment.status<>'pending' or v_enrollment.total_kobo<>p_amount_kobo then raise exception 'vendor_enrollment_amount_mismatch'; end if;
+  update public.payments set status='succeeded',paid_at=now(),provider_payload=p_payload
+  where vendor_enrollment_id=p_enrollment_id and provider_reference=p_reference and status='pending';
+  if not found then raise exception 'vendor_payment_reference_not_found'; end if;
+  update public.vendor_enrollments set status='paid',paid_at=now() where id=p_enrollment_id;
+  update public.vendor_packages set reserved_count=greatest(0,reserved_count-1),sold_count=sold_count+1 where id=v_enrollment.package_id;
+end;
+$;
+revoke all on function private.finalize_vendor_enrollment(uuid,text,bigint,jsonb) from public,anon,authenticated;
+grant execute on function private.finalize_vendor_enrollment(uuid,text,bigint,jsonb) to service_role;
+create or replace function public.finalize_vendor_enrollment(p_enrollment_id uuid,p_reference text,p_amount_kobo bigint,p_payload jsonb)
+returns void language sql security invoker set search_path=''
+as $ select private.finalize_vendor_enrollment(p_enrollment_id,p_reference,p_amount_kobo,p_payload) $;
+revoke all on function public.finalize_vendor_enrollment(uuid,text,bigint,jsonb) from public,anon,authenticated;
+grant execute on function public.finalize_vendor_enrollment(uuid,text,bigint,jsonb) to service_role;
+
+create or replace function private.cancel_vendor_enrollment(p_enrollment_id uuid)
+returns void language plpgsql security definer set search_path=''
+as $
+declare v_enrollment public.vendor_enrollments%rowtype;
+begin
+  select * into v_enrollment from public.vendor_enrollments where id=p_enrollment_id for update;
+  if not found or v_enrollment.status<>'pending' then return; end if;
+  update public.vendor_enrollments set status='cancelled' where id=p_enrollment_id;
+  update public.vendor_packages set reserved_count=greatest(0,reserved_count-1) where id=v_enrollment.package_id;
+  update public.payments set status='failed' where vendor_enrollment_id=p_enrollment_id and status='pending';
+end;
+$;
+revoke all on function private.cancel_vendor_enrollment(uuid) from public,anon,authenticated;
+grant execute on function private.cancel_vendor_enrollment(uuid) to service_role;
+create or replace function public.cancel_vendor_enrollment(p_enrollment_id uuid)
+returns void language sql security invoker set search_path=''
+as $ select private.cancel_vendor_enrollment(p_enrollment_id) $;
+revoke all on function public.cancel_vendor_enrollment(uuid) from public,anon,authenticated;
+grant execute on function public.cancel_vendor_enrollment(uuid) to service_role;
 
 -- PostgREST-visible wrappers are invoker functions, callable only by the server service role.
 create or replace function public.create_ticket_order(p_user_id uuid,p_ticket_type_id uuid,p_quantity integer,p_promo_code text default null)
