@@ -8,6 +8,7 @@ Directly maintained festival web application in `demtaiwo1-eng/amalaandpalmwinef
 - Supabase Auth integration in the browser (email/password; profiles are created as guests).
 - Guest interest registration and vendor/product interest tracking.
 - Vendor applications, product catalogue and media uploads to a private Storage bucket.
+- Configurable vendor participation packages with advance-payment discounts, reserved spaces and Paystack checkout.
 - Vendor analytics based on explicit customer interest and verified vendor orders.
 - Organizer event, ticket category, 10% interest promotion and stage-programme controls.
 - Vendor and performer approval queues; marketing media moderation.
@@ -31,6 +32,7 @@ Paystack is the initial ticket-payment adapter and expects NGN amounts in kobo. 
 4. Configure the Edge Function secrets listed in `.env.example` in the Supabase dashboard.
 5. Deploy the functions in `supabase/functions/`:
    - `create-ticket-checkout` (JWT required)
+   - `create-vendor-enrollment-checkout` (JWT required)
    - `paystack-webhook` (JWT disabled; Paystack signature is verified in code)
    - `ticket-qr` (JWT required)
    - `scan-ticket` (JWT required; organizer role checked)
@@ -63,7 +65,7 @@ Paystack is the initial ticket-payment adapter and expects NGN amounts in kobo. 
 
 - Select and provision the dedicated Supabase project, apply and validate schema, configure secrets and deploy Edge Functions.
 - Confirm the organizer's ticket categories, ticket prices, capacity, event date/venue and the final 10% promotion rules.
-- Add vendor participation/booth fee pricing and vendor advance-payment discounts once the organizer supplies the fee schedule.
+- Confirm the organizer's vendor participation/booth fee schedule and advance-payment discount deadlines.
 - Complete vendor product checkout and order fulfillment, email/SMS notifications, refunds and reconciliation.
 - Add social content publishing only after required Meta app review and permissions.
 - Run live browser tests and payment/QR end-to-end tests against the connected production backend.
