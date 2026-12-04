@@ -85,12 +85,13 @@ create table public.ticket_types (
   currency text not null default 'NGN',
   quantity_total integer not null check (quantity_total >= 0),
   quantity_sold integer not null default 0 check (quantity_sold >= 0),
+  quantity_reserved integer not null default 0 check (quantity_reserved >= 0),
   sales_start timestamptz,
   sales_end timestamptz,
   is_active boolean not null default false,
   created_at timestamptz not null default now(),
   unique(event_id,name),
-  check (quantity_sold <= quantity_total)
+  check (quantity_sold + quantity_reserved <= quantity_total)
 );
 
 create table public.promotion_rules (
@@ -185,6 +186,24 @@ create table public.tickets (
   unique(order_item_id,ticket_number)
 );
 
+create table public.vendor_orders (
+  id uuid primary key default gen_random_uuid(),
+  vendor_id uuid not null references public.vendors(id),
+  customer_user_id uuid not null references public.profiles(id),
+  status public.order_status not null default 'pending',
+  total_kobo bigint not null check (total_kobo >= 0),
+  currency text not null default 'NGN',
+  created_at timestamptz not null default now(),
+  paid_at timestamptz
+);
+create table public.vendor_order_items (
+  id uuid primary key default gen_random_uuid(),
+  vendor_order_id uuid not null references public.vendor_orders(id) on delete cascade,
+  product_id uuid not null references public.vendor_products(id),
+  quantity integer not null check (quantity between 1 and 100),
+  unit_price_kobo bigint not null check (unit_price_kobo >= 0),
+  line_total_kobo bigint not null check (line_total_kobo = quantity * unit_price_kobo)
+);
 create table public.social_connections (
   id uuid primary key default gen_random_uuid(),
   owner_user_id uuid not null references public.profiles(id) on delete cascade,
@@ -238,9 +257,9 @@ returns public.app_role language sql stable security definer set search_path = '
 as $$
   select p.role from public.profiles p where p.id = auth.uid()
 $$;
-revoke all on function private.current_role() from public, anon;
-grant usage on schema private to authenticated;
-grant execute on function private.current_role() to authenticated;
+revoke all on function private.current_role() from public;
+grant usage on schema private to anon, authenticated;
+grant execute on function private.current_role() to anon, authenticated;
 
 -- A paid order is finalized only by the payment webhook using the service role.
 create or replace function private.finalize_paystack_order(p_order_id uuid,p_reference text,p_amount_kobo bigint,p_payload jsonb)
@@ -279,6 +298,46 @@ revoke all on function private.finalize_paystack_order(uuid,text,bigint,jsonb) f
 grant usage on schema private to service_role;
 grant execute on function private.finalize_paystack_order(uuid,text,bigint,jsonb) to service_role;
 
+
+-- Server-only ticket order creation. Prices, discounts and inventory are never trusted from the browser.
+create or replace function private.create_ticket_order(p_user_id uuid,p_ticket_type_id uuid,p_quantity integer,p_promo_code text default null)
+returns table(order_id uuid,total_kobo bigint,discount_kobo bigint)
+language plpgsql security definer set search_path = ''
+as $
+declare v_type public.ticket_types%rowtype; v_promo public.promotion_rules%rowtype; v_subtotal bigint; v_discount bigint:=0; v_order uuid;
+begin
+  if p_quantity < 1 or p_quantity > 20 then raise exception 'invalid_quantity'; end if;
+  select * into v_type from public.ticket_types where id=p_ticket_type_id and is_active=true for update;
+  if not found then raise exception 'ticket_type_unavailable'; end if;
+  if v_type.sales_start is not null and now()<v_type.sales_start then raise exception 'sales_not_started'; end if;
+  if v_type.sales_end is not null and now()>v_type.sales_end then raise exception 'sales_ended'; end if;
+  if v_type.quantity_sold+v_type.quantity_reserved+p_quantity>v_type.quantity_total then raise exception 'sold_out'; end if;
+  v_subtotal:=v_type.price_kobo*p_quantity;
+  if p_promo_code is not null and length(trim(p_promo_code))>0 then
+    select * into v_promo from public.promotion_rules
+    where code=upper(trim(p_promo_code)) and is_active=true
+      and (event_id is null or event_id=v_type.event_id)
+      and (starts_at is null or now()>=starts_at)
+      and (ends_at is null or now()<=ends_at)
+      and (max_redemptions is null or redemptions<max_redemptions);
+    if not found then raise exception 'promotion_invalid'; end if;
+    if v_promo.requires_interest and not exists(select 1 from public.guest_interests gi where gi.user_id=p_user_id and gi.event_id=v_type.event_id) then
+      raise exception 'interest_registration_required';
+    end if;
+    v_discount:=floor(v_subtotal*v_promo.discount_percent/100);
+  end if;
+  update public.ticket_types set quantity_reserved=quantity_reserved+p_quantity where id=v_type.id;
+  insert into public.orders(user_id,event_id,subtotal_kobo,discount_kobo,total_kobo,promotion_id)
+  values(p_user_id,v_type.event_id,v_subtotal,v_discount,v_subtotal-v_discount,case when p_promo_code is null then null else v_promo.id end)
+  returning id into v_order;
+  insert into public.order_items(order_id,ticket_type_id,quantity,unit_price_kobo,line_total_kobo)
+  values(v_order,v_type.id,p_quantity,v_type.price_kobo,v_subtotal);
+  return query select v_order,v_subtotal-v_discount,v_discount;
+end;
+$;
+revoke all on function private.create_ticket_order(uuid,uuid,integer,text) from public,anon,authenticated;
+grant execute on function private.create_ticket_order(uuid,uuid,integer,text) to service_role;
+
 -- Authorization helpers are private; exposed tables all use RLS.
 alter table public.events enable row level security;
 alter table public.profiles enable row level security;
@@ -294,6 +353,8 @@ alter table public.order_items enable row level security;
 alter table public.payments enable row level security;
 alter table public.tickets enable row level security;
 alter table public.social_connections enable row level security;
+alter table public.vendor_orders enable row level security;
+alter table public.vendor_order_items enable row level security;
 alter table public.audit_logs enable row level security;
 
 create policy "published events are visible" on public.events for select to anon,authenticated using (status='published' or private.current_role()='organizer');
@@ -330,6 +391,9 @@ create policy "users read own payments" on public.payments for select to authent
 create policy "ticket owners and organizers read tickets" on public.tickets for select to authenticated using (user_id=auth.uid() or private.current_role()='organizer');
 create policy "owners manage social connections" on public.social_connections for select to authenticated using (owner_user_id=auth.uid() or private.current_role()='organizer');
 create policy "owners request social connection" on public.social_connections for insert to authenticated with check (owner_user_id=auth.uid());
+create policy "vendor owners see shop orders" on public.vendor_orders for select to authenticated using (customer_user_id=auth.uid() or exists(select 1 from public.vendors v where v.id=vendor_id and v.owner_user_id=auth.uid()) or private.current_role()='organizer');
+create policy "customers create vendor orders" on public.vendor_orders for insert to authenticated with check (customer_user_id=auth.uid() and status='pending');
+create policy "vendor order items visible to parties" on public.vendor_order_items for select to authenticated using (exists(select 1 from public.vendor_orders o where o.id=vendor_order_id and (o.customer_user_id=auth.uid() or exists(select 1 from public.vendors v where v.id=o.vendor_id and v.owner_user_id=auth.uid()) or private.current_role()='organizer')));
 create policy "organizers read audit logs" on public.audit_logs for select to authenticated using (private.current_role()='organizer');
 
 -- Vendor analytics are derived from explicit, opted-in interests and completed payments, never invented forecasts.
@@ -339,22 +403,25 @@ select v.id as vendor_id,
        v.business_name,
        count(distinct vi.user_id) as interested_customers,
        count(distinct case when vi.interest_type='enquiry' then vi.id end) as enquiries,
-       count(distinct case when o.status='paid' then o.id end) as paid_orders,
-       coalesce(sum(case when o.status='paid' then oi.line_total_kobo else 0 end),0)::bigint as ticketed_gross_kobo
+       count(distinct case when so.status='paid' then so.id end) as paid_orders,
+       coalesce(sum(case when so.status='paid' then soi.line_total_kobo else 0 end),0)::bigint as shop_gross_kobo
 from public.vendors v
 left join public.vendor_interests vi on vi.vendor_id=v.id
-left join public.orders o on o.user_id=vi.user_id
-left join public.order_items oi on oi.order_id=o.id
+left join public.vendor_orders so on so.vendor_id=v.id
+left join public.vendor_order_items soi on soi.vendor_order_id=so.id
 group by v.id,v.owner_user_id,v.business_name;
 
 grant select on public.events,public.vendor_products,public.ticket_types,public.promotion_rules to anon,authenticated;
-grant select,insert,update on public.profiles to authenticated;
+grant select on public.profiles to authenticated;
+grant update(display_name,phone) on public.profiles to authenticated;
 grant select,insert,update on public.vendors to authenticated;
 grant select,insert,update,delete on public.vendor_products,public.vendor_media to authenticated;
 grant select,insert on public.guest_interests,public.vendor_interests to authenticated;
-grant select,insert on public.orders,public.order_items to authenticated;
+grant select on public.orders,public.order_items to authenticated;
+grant select,insert on public.vendor_orders,public.vendor_order_items to authenticated;
 grant select on public.payments,public.tickets,public.social_connections,public.audit_logs to authenticated;
 grant select on public.vendor_analytics to authenticated;
+grant usage on schema private to service_role;
 
 -- Private vendor storage bucket. Object policies keep uploads in each vendor's own folder.
 insert into storage.buckets(id,name,public,file_size_limit,allowed_mime_types)
