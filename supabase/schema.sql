@@ -136,6 +136,7 @@ create table public.promotion_rules (
   requires_interest boolean not null default true,
   max_redemptions integer,
   redemptions integer not null default 0,
+  reserved_redemptions integer not null default 0,
   starts_at timestamptz,
   ends_at timestamptz,
   is_active boolean not null default false,
@@ -395,12 +396,13 @@ begin
       and (event_id is null or event_id=v_type.event_id)
       and (starts_at is null or now()>=starts_at)
       and (ends_at is null or now()<=ends_at)
-      and (max_redemptions is null or redemptions<max_redemptions)
+      and (max_redemptions is null or redemptions+reserved_redemptions<max_redemptions)
     for update;
     if not found then raise exception 'promotion_invalid'; end if;
     if v_promo.requires_interest and not exists(select 1 from public.guest_interests gi where gi.user_id=p_user_id and gi.event_id=v_type.event_id) then
       raise exception 'interest_registration_required';
     end if;
+    update public.promotion_rules set reserved_redemptions=reserved_redemptions+1 where id=v_promo.id;
     v_discount:=floor(v_subtotal*v_promo.discount_percent/100);
   end if;
   update public.ticket_types set quantity_reserved=quantity_reserved+p_quantity where id=v_type.id;
@@ -511,6 +513,7 @@ begin
   from (select ticket_type_id,sum(quantity)::integer qty from public.order_items where order_id=p_order_id group by ticket_type_id) x
   where tt.id=x.ticket_type_id;
   update public.payments set status='failed' where order_id=p_order_id and status='pending';
+  update public.promotion_rules set reserved_redemptions=greatest(0,reserved_redemptions-1) where id=v_order.promotion_id;
 end;
 $;
 revoke all on function private.cancel_ticket_order(uuid) from public,anon,authenticated;
