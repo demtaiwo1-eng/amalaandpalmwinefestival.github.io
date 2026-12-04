@@ -10,7 +10,7 @@ async function encryptToken(token:string){
  return b64(iv)+"."+b64(cipher);
 }
 Deno.serve(async(req:Request)=>{
- const origin=(Deno.env.get("APP_URL")??Deno.env.get("APP_ORIGIN")??"https://demtaiwo1-eng.github.io/amalaandpalmwinefestival.github.io/").replace(/\\/+$/,"");
+ const origin=(Deno.env.get("APP_URL")??Deno.env.get("APP_ORIGIN")??"https://demtaiwo1-eng.github.io/amalaandpalmwinefestival.github.io/").replace(/\/+$/,"");
  try{
   const incoming=new URL(req.url),code=incoming.searchParams.get("code"),state=incoming.searchParams.get("state"),providerError=incoming.searchParams.get("error");
   if(providerError||!code||!state)return Response.redirect(origin+"/?social=cancelled",302);
