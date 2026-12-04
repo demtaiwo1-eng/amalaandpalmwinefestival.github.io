@@ -31,5 +31,7 @@ jobs:
             curl -fsS http://127.0.0.1:8000/ >/dev/null && break
             sleep 1
           done
+      - name: Check JavaScript syntax
+        run: node --check assets/app.js
       - name: Run Chromium and Selenium checks
         run: python tests/test_festival_ui.py
