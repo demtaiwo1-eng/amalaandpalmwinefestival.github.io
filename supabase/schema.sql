@@ -51,6 +51,35 @@ create table public.vendors (
   updated_at timestamptz not null default now()
 );
 
+create table public.vendor_packages (
+  id uuid primary key default gen_random_uuid(),
+  name text not null,
+  description text,
+  fee_kobo bigint not null check (fee_kobo >= 0),
+  advance_discount_percent numeric(5,2) not null default 0 check (advance_discount_percent >= 0 and advance_discount_percent <= 100),
+  advance_deadline timestamptz,
+  quantity_limit integer check (quantity_limit is null or quantity_limit >= 0),
+  sold_count integer not null default 0 check (sold_count >= 0),
+  is_active boolean not null default false,
+  created_at timestamptz not null default now()
+);
+
+create table public.vendor_enrollments (
+  id uuid primary key default gen_random_uuid(),
+  vendor_id uuid not null references public.vendors(id),
+  package_id uuid not null references public.vendor_packages(id),
+  user_id uuid not null references public.profiles(id),
+  status public.order_status not null default 'pending',
+  base_fee_kobo bigint not null check (base_fee_kobo >= 0),
+  discount_kobo bigint not null default 0 check (discount_kobo >= 0),
+  total_kobo bigint not null check (total_kobo >= 0),
+  currency text not null default 'NGN',
+  created_at timestamptz not null default now(),
+  paid_at timestamptz,
+  check (discount_kobo <= base_fee_kobo),
+  check (total_kobo = base_fee_kobo - discount_kobo)
+);
+
 create table public.vendor_products (
   id uuid primary key default gen_random_uuid(),
   vendor_id uuid not null references public.vendors(id) on delete cascade,
@@ -491,7 +520,7 @@ alter table public.payments enable row level security;
 alter table public.tickets enable row level security;
 alter table public.social_connections enable row level security;
 alter table public.vendor_orders enable row level security;
-alter table public.vendor_order_items enable row level security;
+alter table public.vendor_order_items enable row level security;\nalter table public.vendor_packages enable row level security;\nalter table public.vendor_enrollments enable row level security;
 alter table public.audit_logs enable row level security;
 alter table public.performer_applications enable row level security;
 alter table public.programme_items enable row level security;
@@ -505,6 +534,10 @@ create policy "users update own contact details" on public.profiles for update t
 create policy "approved vendors public" on public.vendors for select to anon,authenticated using (status='approved' or owner_user_id=auth.uid() or private.current_role()='organizer');
 create policy "vendor owner applies" on public.vendors for insert to authenticated with check (owner_user_id=auth.uid() and status='pending');
 create policy "organizer manages vendors" on public.vendors for all to authenticated using (private.current_role()='organizer') with check (private.current_role()='organizer');
+
+create policy "active vendor packages public" on public.vendor_packages for select to anon,authenticated using (is_active=true or private.current_role()='organizer');
+create policy "organizers manage vendor packages" on public.vendor_packages for all to authenticated using (private.current_role()='organizer') with check (private.current_role()='organizer');
+create policy "vendor owners read enrollments" on public.vendor_enrollments for select to authenticated using (user_id=auth.uid() or exists(select 1 from public.vendors v where v.id=vendor_id and v.owner_user_id=auth.uid()) or private.current_role()='organizer');
 
 create policy "approved products are public" on public.vendor_products for select to anon,authenticated using (exists(select 1 from public.vendors v where v.id=vendor_id and v.status='approved') or exists(select 1 from public.vendors v where v.id=vendor_id and v.owner_user_id=auth.uid()) or private.current_role()='organizer');
 create policy "vendor owner manages products" on public.vendor_products for all to authenticated using (exists(select 1 from public.vendors v where v.id=vendor_id and v.owner_user_id=auth.uid() and v.status='approved')) with check (exists(select 1 from public.vendors v where v.id=vendor_id and v.owner_user_id=auth.uid() and v.status='approved'));
@@ -563,8 +596,8 @@ left join (
   where so.status='paid' group by so.vendor_id
 ) s on s.vendor_id=v.id;
 
-grant select on public.events,public.vendors,public.vendor_products,public.vendor_media,public.ticket_types,public.promotion_rules,public.programme_items to anon,authenticated;
-grant insert,update,delete on public.events,public.ticket_types,public.promotion_rules,public.programme_items to authenticated;
+grant select on public.events,public.vendors,public.vendor_products,public.vendor_media,public.vendor_packages,public.ticket_types,public.promotion_rules,public.programme_items to anon,authenticated;
+grant insert,update,delete on public.events,public.vendor_packages,public.ticket_types,public.promotion_rules,public.programme_items to authenticated;
 grant select on public.profiles to authenticated;
 grant update(display_name,phone) on public.profiles to authenticated;
 grant select,insert,update on public.vendors to authenticated;
@@ -572,7 +605,7 @@ grant select,insert,update,delete on public.vendor_products,public.vendor_media 
 grant select,insert on public.guest_interests,public.vendor_interests to authenticated;
 grant select on public.orders,public.order_items to authenticated;
 grant select on public.vendor_orders,public.vendor_order_items to authenticated;
-grant select on public.payments,public.tickets,public.social_connections,public.audit_logs to authenticated;
+grant select on public.payments,public.tickets,public.social_connections,public.audit_logs,public.vendor_enrollments to authenticated;
 grant select,insert on public.performer_applications to authenticated;
 grant select,insert,update,delete on public.programme_items to authenticated;
 grant select on public.vendor_analytics to authenticated;
