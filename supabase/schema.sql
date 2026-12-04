@@ -218,6 +218,14 @@ create table public.social_connections (
   created_at timestamptz not null default now()
 );
 
+create table private.social_tokens (
+  connection_id uuid primary key references public.social_connections(id) on delete cascade,
+  access_token_ciphertext text not null,
+  refresh_token_ciphertext text,
+  expires_at timestamptz,
+  updated_at timestamptz not null default now()
+);
+
 create table public.audit_logs (
   id bigint generated always as identity primary key,
   actor_user_id uuid references public.profiles(id),
@@ -337,6 +345,20 @@ end;
 $;
 revoke all on function private.create_ticket_order(uuid,uuid,integer,text) from public,anon,authenticated;
 grant execute on function private.create_ticket_order(uuid,uuid,integer,text) to service_role;
+
+-- PostgREST-visible wrappers are invoker functions, callable only by the server service role.
+create or replace function public.create_ticket_order(p_user_id uuid,p_ticket_type_id uuid,p_quantity integer,p_promo_code text default null)
+returns table(order_id uuid,total_kobo bigint,discount_kobo bigint)
+language sql security invoker set search_path = ''
+as $ select * from private.create_ticket_order(p_user_id,p_ticket_type_id,p_quantity,p_promo_code) $;
+revoke all on function public.create_ticket_order(uuid,uuid,integer,text) from public,anon,authenticated;
+grant execute on function public.create_ticket_order(uuid,uuid,integer,text) to service_role;
+
+create or replace function public.finalize_paystack_order(p_order_id uuid,p_reference text,p_amount_kobo bigint,p_payload jsonb)
+returns void language sql security invoker set search_path = ''
+as $ select private.finalize_paystack_order(p_order_id,p_reference,p_amount_kobo,p_payload) $;
+revoke all on function public.finalize_paystack_order(uuid,text,bigint,jsonb) from public,anon,authenticated;
+grant execute on function public.finalize_paystack_order(uuid,text,bigint,jsonb) to service_role;
 
 -- Authorization helpers are private; exposed tables all use RLS.
 alter table public.events enable row level security;
