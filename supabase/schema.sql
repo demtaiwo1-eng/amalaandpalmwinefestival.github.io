@@ -1,0 +1,367 @@
+-- Amala & Palmwine Festival production schema
+-- Apply to a dedicated Supabase project. Never expose service-role keys in the browser.
+
+create extension if not exists pgcrypto;
+create schema if not exists private;
+
+create type public.app_role as enum ('guest','vendor','performer','organizer');
+create type public.vendor_status as enum ('pending','approved','rejected','suspended');
+create type public.order_status as enum ('pending','paid','cancelled','refunded');
+create type public.payment_status as enum ('pending','succeeded','failed','refunded');
+create type public.ticket_status as enum ('issued','used','cancelled','refunded');
+
+create table public.events (
+  id uuid primary key default gen_random_uuid(),
+  slug text not null unique,
+  name text not null,
+  description text,
+  venue_name text,
+  venue_address text,
+  starts_at timestamptz,
+  ends_at timestamptz,
+  status text not null default 'draft' check (status in ('draft','published','completed','cancelled')),
+  capacity integer check (capacity is null or capacity >= 0),
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+
+create table public.profiles (
+  id uuid primary key references auth.users(id) on delete cascade,
+  display_name text,
+  phone text,
+  role public.app_role not null default 'guest',
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+
+create table public.vendors (
+  id uuid primary key default gen_random_uuid(),
+  owner_user_id uuid not null unique references public.profiles(id) on delete cascade,
+  business_name text not null,
+  slug text not null unique,
+  category text not null,
+  description text,
+  contact_email text,
+  contact_phone text,
+  instagram_handle text,
+  website_url text,
+  status public.vendor_status not null default 'pending',
+  approved_at timestamptz,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+
+create table public.vendor_products (
+  id uuid primary key default gen_random_uuid(),
+  vendor_id uuid not null references public.vendors(id) on delete cascade,
+  name text not null,
+  description text,
+  price_kobo bigint not null default 0 check (price_kobo >= 0),
+  currency text not null default 'NGN',
+  image_url text,
+  is_available boolean not null default true,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+
+create table public.vendor_media (
+  id uuid primary key default gen_random_uuid(),
+  vendor_id uuid not null references public.vendors(id) on delete cascade,
+  media_type text not null check (media_type in ('image','video','social_post')),
+  storage_path text,
+  source_url text,
+  caption text,
+  provider text check (provider is null or provider in ('instagram','facebook','tiktok','youtube','manual')),
+  moderation_status text not null default 'pending' check (moderation_status in ('pending','approved','rejected')),
+  created_at timestamptz not null default now()
+);
+
+create table public.ticket_types (
+  id uuid primary key default gen_random_uuid(),
+  event_id uuid not null references public.events(id) on delete cascade,
+  name text not null,
+  description text,
+  price_kobo bigint not null check (price_kobo >= 0),
+  currency text not null default 'NGN',
+  quantity_total integer not null check (quantity_total >= 0),
+  quantity_sold integer not null default 0 check (quantity_sold >= 0),
+  sales_start timestamptz,
+  sales_end timestamptz,
+  is_active boolean not null default false,
+  created_at timestamptz not null default now(),
+  unique(event_id,name),
+  check (quantity_sold <= quantity_total)
+);
+
+create table public.promotion_rules (
+  id uuid primary key default gen_random_uuid(),
+  event_id uuid references public.events(id) on delete cascade,
+  code text not null unique,
+  name text not null,
+  discount_percent numeric(5,2) not null check (discount_percent > 0 and discount_percent <= 100),
+  requires_interest boolean not null default true,
+  max_redemptions integer,
+  redemptions integer not null default 0,
+  starts_at timestamptz,
+  ends_at timestamptz,
+  is_active boolean not null default false,
+  created_at timestamptz not null default now()
+);
+
+create table public.guest_interests (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid not null references public.profiles(id) on delete cascade,
+  event_id uuid references public.events(id) on delete cascade,
+  category text,
+  group_size integer not null default 1 check (group_size between 1 and 30),
+  notes text,
+  created_at timestamptz not null default now(),
+  unique(user_id,event_id,category)
+);
+
+create table public.vendor_interests (
+  id uuid primary key default gen_random_uuid(),
+  vendor_id uuid not null references public.vendors(id) on delete cascade,
+  user_id uuid not null references public.profiles(id) on delete cascade,
+  event_id uuid references public.events(id) on delete cascade,
+  interest_type text not null default 'shop' check (interest_type in ('shop','product','enquiry')),
+  product_id uuid references public.vendor_products(id) on delete set null,
+  created_at timestamptz not null default now(),
+  unique(vendor_id,user_id,event_id,interest_type,product_id)
+);
+
+create table public.orders (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid not null references public.profiles(id),
+  event_id uuid not null references public.events(id),
+  status public.order_status not null default 'pending',
+  subtotal_kobo bigint not null check (subtotal_kobo >= 0),
+  discount_kobo bigint not null default 0 check (discount_kobo >= 0),
+  total_kobo bigint not null check (total_kobo >= 0),
+  currency text not null default 'NGN',
+  promotion_id uuid references public.promotion_rules(id),
+  created_at timestamptz not null default now(),
+  paid_at timestamptz,
+  check (discount_kobo <= subtotal_kobo),
+  check (total_kobo = subtotal_kobo - discount_kobo)
+);
+
+create table public.order_items (
+  id uuid primary key default gen_random_uuid(),
+  order_id uuid not null references public.orders(id) on delete cascade,
+  ticket_type_id uuid not null references public.ticket_types(id),
+  quantity integer not null check (quantity between 1 and 20),
+  unit_price_kobo bigint not null check (unit_price_kobo >= 0),
+  line_total_kobo bigint not null check (line_total_kobo = quantity * unit_price_kobo)
+);
+
+create table public.payments (
+  id uuid primary key default gen_random_uuid(),
+  order_id uuid not null references public.orders(id) on delete cascade,
+  user_id uuid not null references public.profiles(id),
+  provider text not null default 'paystack',
+  provider_reference text unique,
+  status public.payment_status not null default 'pending',
+  amount_kobo bigint not null check (amount_kobo >= 0),
+  currency text not null default 'NGN',
+  authorization_url text,
+  paid_at timestamptz,
+  provider_payload jsonb,
+  created_at timestamptz not null default now()
+);
+
+create table public.tickets (
+  id uuid primary key default gen_random_uuid(),
+  order_id uuid not null references public.orders(id),
+  order_item_id uuid not null references public.order_items(id),
+  user_id uuid not null references public.profiles(id),
+  event_id uuid not null references public.events(id),
+  ticket_type_id uuid not null references public.ticket_types(id),
+  ticket_number text not null unique,
+  status public.ticket_status not null default 'issued',
+  scanned_at timestamptz,
+  scanned_by uuid references public.profiles(id),
+  created_at timestamptz not null default now(),
+  unique(order_item_id,ticket_number)
+);
+
+create table public.social_connections (
+  id uuid primary key default gen_random_uuid(),
+  owner_user_id uuid not null references public.profiles(id) on delete cascade,
+  vendor_id uuid references public.vendors(id) on delete cascade,
+  provider text not null check (provider in ('instagram','facebook','tiktok','youtube')),
+  external_account_id text,
+  handle text,
+  scopes text[] not null default '{}',
+  credential_ref text,
+  status text not null default 'pending' check (status in ('pending','connected','expired','revoked')),
+  connected_at timestamptz,
+  created_at timestamptz not null default now()
+);
+
+create table public.audit_logs (
+  id bigint generated always as identity primary key,
+  actor_user_id uuid references public.profiles(id),
+  action text not null,
+  entity_type text not null,
+  entity_id text,
+  details jsonb not null default '{}'::jsonb,
+  created_at timestamptz not null default now()
+);
+
+create index vendors_owner_idx on public.vendors(owner_user_id);
+create index products_vendor_idx on public.vendor_products(vendor_id);
+create index interests_vendor_created_idx on public.vendor_interests(vendor_id,created_at desc);
+create index orders_user_created_idx on public.orders(user_id,created_at desc);
+create index payments_order_idx on public.payments(order_id);
+create index tickets_user_event_idx on public.tickets(user_id,event_id);
+create index tickets_status_idx on public.tickets(status);
+
+-- Profiles are always created as guests. Client-supplied user metadata cannot grant privileged roles.
+create or replace function private.handle_new_user()
+returns trigger language plpgsql security definer set search_path = ''
+as $$
+begin
+  insert into public.profiles(id,display_name)
+  values (new.id, coalesce(new.raw_user_meta_data->>'display_name',''))
+  on conflict (id) do nothing;
+  return new;
+end;
+$$;
+revoke all on function private.handle_new_user() from public, anon, authenticated;
+drop trigger if exists on_auth_user_created on auth.users;
+create trigger on_auth_user_created after insert on auth.users
+for each row execute function private.handle_new_user();
+
+create or replace function private.current_role()
+returns public.app_role language sql stable security definer set search_path = ''
+as $$
+  select p.role from public.profiles p where p.id = auth.uid()
+$$;
+revoke all on function private.current_role() from public, anon;
+grant usage on schema private to authenticated;
+grant execute on function private.current_role() to authenticated;
+
+-- A paid order is finalized only by the payment webhook using the service role.
+create or replace function private.finalize_paystack_order(p_order_id uuid,p_reference text,p_amount_kobo bigint,p_payload jsonb)
+returns void language plpgsql security definer set search_path = ''
+as $$
+declare v_order public.orders%rowtype;
+begin
+  select * into v_order from public.orders where id=p_order_id for update;
+  if not found then raise exception 'order_not_found'; end if;
+  if v_order.status='paid' then return; end if;
+  if v_order.status <> 'pending' or v_order.total_kobo <> p_amount_kobo then
+    raise exception 'order_amount_or_status_mismatch';
+  end if;
+
+  update public.payments
+    set status='succeeded', paid_at=now(), provider_payload=p_payload
+    where order_id=p_order_id and provider_reference=p_reference and status='pending';
+  if not found then raise exception 'payment_reference_not_found'; end if;
+
+  update public.orders set status='paid',paid_at=now() where id=p_order_id;
+
+  insert into public.tickets(order_id,order_item_id,user_id,event_id,ticket_type_id,ticket_number)
+  select oi.order_id,oi.id,v_order.user_id,v_order.event_id,oi.ticket_type_id,
+         'APF-' || upper(substr(encode(gen_random_bytes(10),'hex'),1,12))
+  from public.order_items oi
+  where oi.order_id=p_order_id
+  on conflict do nothing;
+
+  update public.ticket_types tt
+  set quantity_sold=tt.quantity_sold+x.qty
+  from (select ticket_type_id,sum(quantity)::integer qty from public.order_items where order_id=p_order_id group by ticket_type_id) x
+  where tt.id=x.ticket_type_id;
+end;
+$$;
+revoke all on function private.finalize_paystack_order(uuid,text,bigint,jsonb) from public, anon, authenticated;
+grant usage on schema private to service_role;
+grant execute on function private.finalize_paystack_order(uuid,text,bigint,jsonb) to service_role;
+
+-- Authorization helpers are private; exposed tables all use RLS.
+alter table public.events enable row level security;
+alter table public.profiles enable row level security;
+alter table public.vendors enable row level security;
+alter table public.vendor_products enable row level security;
+alter table public.vendor_media enable row level security;
+alter table public.ticket_types enable row level security;
+alter table public.promotion_rules enable row level security;
+alter table public.guest_interests enable row level security;
+alter table public.vendor_interests enable row level security;
+alter table public.orders enable row level security;
+alter table public.order_items enable row level security;
+alter table public.payments enable row level security;
+alter table public.tickets enable row level security;
+alter table public.social_connections enable row level security;
+alter table public.audit_logs enable row level security;
+
+create policy "published events are visible" on public.events for select to anon,authenticated using (status='published' or private.current_role()='organizer');
+create policy "organizers manage events" on public.events for all to authenticated using (private.current_role()='organizer') with check (private.current_role()='organizer');
+
+create policy "users read own profile" on public.profiles for select to authenticated using (id=auth.uid() or private.current_role()='organizer');
+create policy "users update own contact details" on public.profiles for update to authenticated using (id=auth.uid()) with check (id=auth.uid() and role=private.current_role());
+
+create policy "vendor owner reads vendor" on public.vendors for select to authenticated using (owner_user_id=auth.uid() or private.current_role()='organizer');
+create policy "vendor owner applies" on public.vendors for insert to authenticated with check (owner_user_id=auth.uid() and status='pending');
+create policy "organizer manages vendors" on public.vendors for all to authenticated using (private.current_role()='organizer') with check (private.current_role()='organizer');
+
+create policy "approved products are public" on public.vendor_products for select to anon,authenticated using (exists(select 1 from public.vendors v where v.id=vendor_id and v.status='approved') or exists(select 1 from public.vendors v where v.id=vendor_id and v.owner_user_id=auth.uid()) or private.current_role()='organizer');
+create policy "vendor owner manages products" on public.vendor_products for all to authenticated using (exists(select 1 from public.vendors v where v.id=vendor_id and v.owner_user_id=auth.uid() and v.status='approved')) with check (exists(select 1 from public.vendors v where v.id=vendor_id and v.owner_user_id=auth.uid() and v.status='approved'));
+
+create policy "approved vendor media is public" on public.vendor_media for select to anon,authenticated using (moderation_status='approved' or exists(select 1 from public.vendors v where v.id=vendor_id and v.owner_user_id=auth.uid()) or private.current_role()='organizer');
+create policy "vendor owner adds media" on public.vendor_media for insert to authenticated with check (exists(select 1 from public.vendors v where v.id=vendor_id and v.owner_user_id=auth.uid()));
+create policy "organizer moderates media" on public.vendor_media for all to authenticated using (private.current_role()='organizer') with check (private.current_role()='organizer');
+
+create policy "active ticket types visible" on public.ticket_types for select to anon,authenticated using (is_active=true or private.current_role()='organizer');
+create policy "organizer manages ticket types" on public.ticket_types for all to authenticated using (private.current_role()='organizer') with check (private.current_role()='organizer');
+create policy "active promotions visible" on public.promotion_rules for select to anon,authenticated using (is_active=true or private.current_role()='organizer');
+create policy "organizer manages promotions" on public.promotion_rules for all to authenticated using (private.current_role()='organizer') with check (private.current_role()='organizer');
+
+create policy "guests manage own interests" on public.guest_interests for all to authenticated using (user_id=auth.uid() or private.current_role()='organizer') with check (user_id=auth.uid() or private.current_role()='organizer');
+create policy "guest and vendor interest visibility" on public.vendor_interests for select to authenticated using (user_id=auth.uid() or exists(select 1 from public.vendors v where v.id=vendor_id and v.owner_user_id=auth.uid()) or private.current_role()='organizer');
+create policy "guests create own vendor interest" on public.vendor_interests for insert to authenticated with check (user_id=auth.uid());
+create policy "guests manage own orders" on public.orders for select to authenticated using (user_id=auth.uid() or private.current_role()='organizer');
+create policy "guests create own orders" on public.orders for insert to authenticated with check (user_id=auth.uid() and status='pending');
+create policy "organizers read all orders" on public.orders for all to authenticated using (private.current_role()='organizer') with check (private.current_role()='organizer');
+create policy "users read own order items" on public.order_items for select to authenticated using (exists(select 1 from public.orders o where o.id=order_id and (o.user_id=auth.uid() or private.current_role()='organizer')));
+create policy "users add items to own pending orders" on public.order_items for insert to authenticated with check (exists(select 1 from public.orders o where o.id=order_id and o.user_id=auth.uid() and o.status='pending'));
+create policy "users read own payments" on public.payments for select to authenticated using (user_id=auth.uid() or private.current_role()='organizer');
+create policy "ticket owners and organizers read tickets" on public.tickets for select to authenticated using (user_id=auth.uid() or private.current_role()='organizer');
+create policy "owners manage social connections" on public.social_connections for select to authenticated using (owner_user_id=auth.uid() or private.current_role()='organizer');
+create policy "owners request social connection" on public.social_connections for insert to authenticated with check (owner_user_id=auth.uid());
+create policy "organizers read audit logs" on public.audit_logs for select to authenticated using (private.current_role()='organizer');
+
+-- Vendor analytics are derived from explicit, opted-in interests and completed payments, never invented forecasts.
+create or replace view public.vendor_analytics with (security_invoker=true) as
+select v.id as vendor_id,
+       v.owner_user_id,
+       v.business_name,
+       count(distinct vi.user_id) as interested_customers,
+       count(distinct case when vi.interest_type='enquiry' then vi.id end) as enquiries,
+       count(distinct case when o.status='paid' then o.id end) as paid_orders,
+       coalesce(sum(case when o.status='paid' then oi.line_total_kobo else 0 end),0)::bigint as ticketed_gross_kobo
+from public.vendors v
+left join public.vendor_interests vi on vi.vendor_id=v.id
+left join public.orders o on o.user_id=vi.user_id
+left join public.order_items oi on oi.order_id=o.id
+group by v.id,v.owner_user_id,v.business_name;
+
+grant select on public.events,public.vendor_products,public.ticket_types,public.promotion_rules to anon,authenticated;
+grant select,insert,update on public.profiles to authenticated;
+grant select,insert,update on public.vendors to authenticated;
+grant select,insert,update,delete on public.vendor_products,public.vendor_media to authenticated;
+grant select,insert on public.guest_interests,public.vendor_interests to authenticated;
+grant select,insert on public.orders,public.order_items to authenticated;
+grant select on public.payments,public.tickets,public.social_connections,public.audit_logs to authenticated;
+grant select on public.vendor_analytics to authenticated;
+
+-- Private vendor storage bucket. Object policies keep uploads in each vendor's own folder.
+insert into storage.buckets(id,name,public,file_size_limit,allowed_mime_types)
+values ('festival-vendor-media','festival-vendor-media',false,52428800,array['image/jpeg','image/png','image/webp','video/mp4','video/webm'])
+on conflict (id) do nothing;
+
+create policy "vendors upload own media" on storage.objects for insert to authenticated
+with check (bucket_id='festival-vendor-media' and (storage.foldername(name))[1]=auth.uid()::text);
+create policy "vendors read own media" on storage.objects for select to authenticated
+using (bucket_id='festival-vendor-media' and ((storage.foldername(name))[1]=auth.uid()::text or private.current_role()='organizer'));
