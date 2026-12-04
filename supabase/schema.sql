@@ -325,7 +325,7 @@ begin
 
   insert into public.tickets(order_id,order_item_id,user_id,event_id,ticket_type_id,ticket_number)
   select oi.order_id,oi.id,v_order.user_id,v_order.event_id,oi.ticket_type_id,
-         'APF-' || upper(substr(encode(gen_random_bytes(10),'hex'),1,12))
+         'APF-' || upper(substr(replace(gen_random_uuid()::text,'-',''),1,12))
   from public.order_items oi
   where oi.order_id=p_order_id
   on conflict do nothing;
@@ -561,7 +561,7 @@ left join (
   where so.status='paid' group by so.vendor_id
 ) s on s.vendor_id=v.id;
 
-grant select on public.events,public.vendor_products,public.ticket_types,public.promotion_rules,public.programme_items to anon,authenticated;
+grant select on public.events,public.vendors,public.vendor_products,public.vendor_media,public.ticket_types,public.promotion_rules,public.programme_items to anon,authenticated;
 grant insert,update,delete on public.events,public.ticket_types,public.promotion_rules,public.programme_items to authenticated;
 grant select on public.profiles to authenticated;
 grant update(display_name,phone) on public.profiles to authenticated;
