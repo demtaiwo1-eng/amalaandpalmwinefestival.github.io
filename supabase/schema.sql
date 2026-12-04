@@ -70,6 +70,8 @@ create table public.vendor_media (
   media_type text not null check (media_type in ('image','video','social_post')),
   storage_path text,
   source_url text,
+  permalink text,
+  thumbnail_url text,
   caption text,
   provider text check (provider is null or provider in ('instagram','facebook','tiktok','youtube','manual')),
   moderation_status text not null default 'pending' check (moderation_status in ('pending','approved','rejected')),
@@ -505,7 +507,7 @@ create policy "organizer manages vendors" on public.vendors for all to authentic
 create policy "approved products are public" on public.vendor_products for select to anon,authenticated using (exists(select 1 from public.vendors v where v.id=vendor_id and v.status='approved') or exists(select 1 from public.vendors v where v.id=vendor_id and v.owner_user_id=auth.uid()) or private.current_role()='organizer');
 create policy "vendor owner manages products" on public.vendor_products for all to authenticated using (exists(select 1 from public.vendors v where v.id=vendor_id and v.owner_user_id=auth.uid() and v.status='approved')) with check (exists(select 1 from public.vendors v where v.id=vendor_id and v.owner_user_id=auth.uid() and v.status='approved'));
 
-create policy "approved vendor media is public" on public.vendor_media for select to anon,authenticated using (moderation_status='approved' or exists(select 1 from public.vendors v where v.id=vendor_id and v.owner_user_id=auth.uid()) or private.current_role()='organizer');
+create policy "approved vendor media is public" on public.vendor_media for select to anon,authenticated using ((moderation_status='approved' and exists(select 1 from public.vendors v where v.id=vendor_id and v.status='approved')) or exists(select 1 from public.vendors v where v.id=vendor_id and v.owner_user_id=auth.uid()) or private.current_role()='organizer');
 create policy "vendor owner adds media" on public.vendor_media for insert to authenticated with check (exists(select 1 from public.vendors v where v.id=vendor_id and v.owner_user_id=auth.uid()));
 create policy "organizer moderates media" on public.vendor_media for all to authenticated using (private.current_role()='organizer') with check (private.current_role()='organizer');
 
@@ -583,3 +585,8 @@ create policy "vendors upload own media" on storage.objects for insert to authen
 with check (bucket_id='festival-vendor-media' and (storage.foldername(name))[1]=auth.uid()::text);
 create policy "vendors read own media" on storage.objects for select to authenticated
 using (bucket_id='festival-vendor-media' and ((storage.foldername(name))[1]=auth.uid()::text or private.current_role()='organizer'));
+create policy "public can view approved vendor media" on storage.objects for select to anon,authenticated
+using (bucket_id='festival-vendor-media' and exists(
+  select 1 from public.vendor_media m join public.vendors v on v.id=m.vendor_id
+  where m.storage_path=name and m.moderation_status='approved' and v.status='approved'
+));
