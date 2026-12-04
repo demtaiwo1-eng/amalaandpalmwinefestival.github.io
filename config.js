@@ -2,5 +2,5 @@
 window.APF_CONFIG = {
   supabaseUrl: "",
   supabasePublishableKey: "",
-  appOrigin: "https://amalaandpalmwinefestival.github.io"
+  appOrigin: "https://demtaiwo1-eng.github.io/amalaandpalmwinefestival.github.io/"
 };
