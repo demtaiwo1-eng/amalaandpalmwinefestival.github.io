@@ -234,6 +234,30 @@ create table private.oauth_states (
   created_at timestamptz not null default now()
 );
 
+create table public.performer_applications (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid not null references public.profiles(id) on delete cascade,
+  act_name text not null,
+  contact_email text not null,
+  description text,
+  status text not null default 'pending' check (status in ('pending','approved','rejected')),
+  created_at timestamptz not null default now()
+);
+
+create table public.programme_items (
+  id uuid primary key default gen_random_uuid(),
+  event_id uuid not null references public.events(id) on delete cascade,
+  title text not null,
+  description text,
+  stage_name text,
+  category text not null default 'performance',
+  starts_at timestamptz,
+  ends_at timestamptz,
+  sort_order integer not null default 0,
+  is_published boolean not null default false,
+  created_at timestamptz not null default now()
+);
+
 create table public.audit_logs (
   id bigint generated always as identity primary key,
   actor_user_id uuid references public.profiles(id),
@@ -465,6 +489,8 @@ alter table public.social_connections enable row level security;
 alter table public.vendor_orders enable row level security;
 alter table public.vendor_order_items enable row level security;
 alter table public.audit_logs enable row level security;
+alter table public.performer_applications enable row level security;
+alter table public.programme_items enable row level security;
 
 create policy "published events are visible" on public.events for select to anon,authenticated using (status='published' or private.current_role()='organizer');
 create policy "organizers manage events" on public.events for all to authenticated using (private.current_role()='organizer') with check (private.current_role()='organizer');
@@ -503,6 +529,9 @@ create policy "owners request social connection" on public.social_connections fo
 create policy "vendor owners see shop orders" on public.vendor_orders for select to authenticated using (customer_user_id=auth.uid() or exists(select 1 from public.vendors v where v.id=vendor_id and v.owner_user_id=auth.uid()) or private.current_role()='organizer');
 create policy "customers create vendor orders" on public.vendor_orders for insert to authenticated with check (customer_user_id=auth.uid() and status='pending');
 create policy "vendor order items visible to parties" on public.vendor_order_items for select to authenticated using (exists(select 1 from public.vendor_orders o where o.id=vendor_order_id and (o.customer_user_id=auth.uid() or exists(select 1 from public.vendors v where v.id=o.vendor_id and v.owner_user_id=auth.uid()) or private.current_role()='organizer')));
+create policy "performers manage own applications" on public.performer_applications for all to authenticated using (user_id=auth.uid() or private.current_role()='organizer') with check (user_id=auth.uid() or private.current_role()='organizer');
+create policy "published programme visible" on public.programme_items for select to anon,authenticated using (is_published=true or private.current_role()='organizer');
+create policy "organizers manage programme" on public.programme_items for all to authenticated using (private.current_role()='organizer') with check (private.current_role()='organizer');
 create policy "organizers read audit logs" on public.audit_logs for select to authenticated using (private.current_role()='organizer');
 
 -- Vendor analytics are derived from explicit, opted-in interests and completed payments, never invented forecasts.
@@ -529,6 +558,8 @@ grant select,insert on public.guest_interests,public.vendor_interests to authent
 grant select on public.orders,public.order_items to authenticated;
 grant select,insert on public.vendor_orders,public.vendor_order_items to authenticated;
 grant select on public.payments,public.tickets,public.social_connections,public.audit_logs to authenticated;
+grant select,insert on public.performer_applications to authenticated;
+grant select,insert,update,delete on public.programme_items to authenticated;
 grant select on public.vendor_analytics to authenticated;
 grant usage on schema private to service_role;
 
