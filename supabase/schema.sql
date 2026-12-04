@@ -529,7 +529,9 @@ create policy "owners request social connection" on public.social_connections fo
 create policy "vendor owners see shop orders" on public.vendor_orders for select to authenticated using (customer_user_id=auth.uid() or exists(select 1 from public.vendors v where v.id=vendor_id and v.owner_user_id=auth.uid()) or private.current_role()='organizer');
 create policy "customers create vendor orders" on public.vendor_orders for insert to authenticated with check (customer_user_id=auth.uid() and status='pending');
 create policy "vendor order items visible to parties" on public.vendor_order_items for select to authenticated using (exists(select 1 from public.vendor_orders o where o.id=vendor_order_id and (o.customer_user_id=auth.uid() or exists(select 1 from public.vendors v where v.id=o.vendor_id and v.owner_user_id=auth.uid()) or private.current_role()='organizer')));
-create policy "performers manage own applications" on public.performer_applications for all to authenticated using (user_id=auth.uid() or private.current_role()='organizer') with check (user_id=auth.uid() or private.current_role()='organizer');
+create policy "performers read own applications" on public.performer_applications for select to authenticated using (user_id=auth.uid() or private.current_role()='organizer');
+create policy "performers submit own applications" on public.performer_applications for insert to authenticated with check (user_id=auth.uid() and status='pending');
+create policy "organizers manage performer applications" on public.performer_applications for all to authenticated using (private.current_role()='organizer') with check (private.current_role()='organizer');
 create policy "published programme visible" on public.programme_items for select to anon,authenticated using (is_published=true or private.current_role()='organizer');
 create policy "organizers manage programme" on public.programme_items for all to authenticated using (private.current_role()='organizer') with check (private.current_role()='organizer');
 create policy "organizers read audit logs" on public.audit_logs for select to authenticated using (private.current_role()='organizer');
@@ -539,17 +541,26 @@ create or replace view public.vendor_analytics with (security_invoker=true) as
 select v.id as vendor_id,
        v.owner_user_id,
        v.business_name,
-       count(distinct vi.user_id) as interested_customers,
-       count(distinct case when vi.interest_type='enquiry' then vi.id end) as enquiries,
-       count(distinct case when so.status='paid' then so.id end) as paid_orders,
-       coalesce(sum(case when so.status='paid' then soi.line_total_kobo else 0 end),0)::bigint as shop_gross_kobo
+       coalesce(i.interested_customers,0) as interested_customers,
+       coalesce(i.enquiries,0) as enquiries,
+       coalesce(s.paid_orders,0) as paid_orders,
+       coalesce(s.shop_gross_kobo,0)::bigint as shop_gross_kobo
 from public.vendors v
-left join public.vendor_interests vi on vi.vendor_id=v.id
-left join public.vendor_orders so on so.vendor_id=v.id
-left join public.vendor_order_items soi on soi.vendor_order_id=so.id
-group by v.id,v.owner_user_id,v.business_name;
+left join (
+  select vendor_id,count(distinct user_id) as interested_customers,
+         count(*) filter (where interest_type='enquiry') as enquiries
+  from public.vendor_interests group by vendor_id
+) i on i.vendor_id=v.id
+left join (
+  select so.vendor_id,count(distinct so.id) as paid_orders,
+         coalesce(sum(soi.line_total_kobo),0)::bigint as shop_gross_kobo
+  from public.vendor_orders so
+  left join public.vendor_order_items soi on soi.vendor_order_id=so.id
+  where so.status='paid' group by so.vendor_id
+) s on s.vendor_id=v.id;
 
-grant select on public.events,public.vendor_products,public.ticket_types,public.promotion_rules to anon,authenticated;
+grant select on public.events,public.vendor_products,public.ticket_types,public.promotion_rules,public.programme_items to anon,authenticated;
+grant insert,update,delete on public.events,public.ticket_types,public.promotion_rules,public.programme_items to authenticated;
 grant select on public.profiles to authenticated;
 grant update(display_name,phone) on public.profiles to authenticated;
 grant select,insert,update on public.vendors to authenticated;
