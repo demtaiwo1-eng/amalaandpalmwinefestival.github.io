@@ -1,0 +1,39 @@
+import time
+from selenium import webdriver
+from selenium.webdriver.common.by import By
+from selenium.webdriver.chrome.options import Options
+from selenium.webdriver.support.ui import WebDriverWait
+from selenium.webdriver.support import expected_conditions as EC
+
+options = Options()
+options.add_argument("--headless=new")
+options.add_argument("--no-sandbox")
+options.add_argument("--disable-dev-shm-usage")
+options.add_argument("--window-size=1440,1000")
+
+driver = webdriver.Chrome(options=options)
+try:
+    driver.get("http://127.0.0.1:8000/")
+    wait = WebDriverWait(driver, 20)
+    wait.until(EC.presence_of_element_located((By.CSS_SELECTOR, ".hero h1")))
+    assert "Amala" in driver.title
+    assert driver.find_element(By.ID, "experience").is_displayed()
+    assert driver.find_element(By.ID, "program").is_displayed()
+    assert driver.find_element(By.ID, "vendors").is_displayed()
+    assert driver.find_element(By.ID, "tickets").is_displayed()
+    assert driver.find_element(By.ID, "portals").is_displayed()
+
+    auth = wait.until(EC.element_to_be_clickable((By.ID, "apfNavAuth")))
+    auth.click()
+    wait.until(EC.visibility_of_element_located((By.ID, "apfAuthModal")))
+    assert driver.find_element(By.ID, "apfAuthTitle").text
+
+    driver.find_element(By.CSS_SELECTOR, "#apfAuthModal .apf-close").click()
+    driver.set_window_size(390, 844)
+    time.sleep(0.5)
+    overflow = driver.execute_script("return document.documentElement.scrollWidth > window.innerWidth + 2")
+    assert not overflow, "Mobile layout has horizontal overflow"
+
+    print("PASS: festival landing, portal sections, account modal and mobile layout")
+finally:
+    driver.quit()
