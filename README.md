@@ -1,41 +1,70 @@
 # Amala & Palmwine Festival
 
-A responsive festival website foundation for guests, vendors, performers and organizers.
+Directly maintained festival web application in `demtaiwo1-eng/amalaandpalmwinefestival.github.io`.
 
-## Current foundation
+## Implemented in the repository
 
-- Festival landing page with culture, cuisine, stage programme and marketplace sections.
-- Guest interest registration with a proposed 10% eligible-ticket promotion.
-- Portal previews for guests, vendors, organizers and performers.
-- Vendor application preview with marketing media selection.
-- Organizer demo interest export (CSV).
-- Responsive layouts for mobile and desktop.
-- Theme-music control placeholder, ready for an organizer-supplied/licensed audio file.
+- Responsive festival landing page and participant portals.
+- Supabase Auth integration in the browser (email/password; profiles are created as guests).
+- Guest interest registration and vendor/product interest tracking.
+- Vendor applications, product catalogue and media uploads to a private Storage bucket.
+- Vendor analytics based on explicit customer interest and verified vendor orders.
+- Organizer event, ticket category, 10% interest promotion and stage-programme controls.
+- Vendor and performer approval queues; marketing media moderation.
+- Paystack ticket checkout Edge Function with server-side pricing and inventory reservation.
+- Paystack webhook signature verification and independent transaction verification.
+- Ticket issuance after confirmed payment, owner QR payload generation and organizer-only single-use scanning.
+- Meta OAuth scaffolding for Facebook Pages / Instagram professional accounts, encrypted token storage and an Instagram media picker.
+- Chromium/Selenium smoke-test workflow and GitHub Pages deployment workflow.
 
-## Run locally
+## Current production activation status
 
-Open `index.html` in a browser. No build step is required for this initial static foundation.
+The application code is committed, but live accounts, persistent data, payments and social connections are **not active until a dedicated Supabase project is selected, the SQL schema is applied, the Edge Functions are deployed, and the required provider secrets are configured**. The public browser config in `config.js` is intentionally blank. No secret keys belong in that file.
 
-## Important implementation status
+Paystack is the initial ticket-payment adapter and expects NGN amounts in kobo. Use test credentials and test transactions before switching to live mode. The 10% promotion is created and activated by the organizer; a guest must have a saved interest record for that event to redeem it.
 
-This first commit is a front-end foundation, not a production ticketing or commerce system. Demo interest data is stored in the current browser only. There is no live authentication, shared database, payment processing, ticket issuance, QR check-in, notification service, vendor social-account authorization, or live analytics yet. The interface labels these areas as previews so demo activity is not mistaken for real transactions.
+## Supabase setup
 
-## Next implementation stages
+1. Create a dedicated Supabase project for this festival.
+2. Apply `supabase/schema.sql` in the Supabase SQL Editor.
+3. Set the public project URL and publishable key in `config.js`.
+4. Configure the Edge Function secrets listed in `.env.example` in the Supabase dashboard.
+5. Deploy the functions in `supabase/functions/`:
+   - `create-ticket-checkout` (JWT required)
+   - `paystack-webhook` (JWT disabled; Paystack signature is verified in code)
+   - `ticket-qr` (JWT required)
+   - `scan-ticket` (JWT required; organizer role checked)
+   - `social-oauth-start` (JWT required)
+   - `social-oauth-callback` (JWT disabled; one-time OAuth state checked)
+   - `social-media-library` (JWT required)
+6. Set the Supabase Auth site URL and allowed redirect URLs to the deployed festival domain.
+7. After the owner creates and confirms their account, run the one-time SQL in `supabase/BOOTSTRAP_ORGANIZER.sql` with the owner's email substituted.
+8. Configure the Paystack webhook URL as `https://YOUR_PROJECT_REF.supabase.co/functions/v1/paystack-webhook`.
+9. Configure the Meta app redirect URI to the `META_REDIRECT_URI` secret and request the permissions required for the connected Instagram professional account / Facebook Page.
+10. Run the Chromium/Selenium workflow and complete end-to-end test transactions in Paystack test mode.
 
-1. Establish a shared API and persistent database for users, roles, event settings, vendors, products, media, interest registrations, tickets, orders and payments.
-2. Add secure role-based authentication and organizer approval workflows.
-3. Integrate a payment provider selected by the organizer; implement server-verified payment webhooks, ticket issuance and refund/reconciliation records.
-4. Calculate vendor demand from explicit guest interests and confirmed orders, showing estimates separately from sales.
-5. Implement the 10% interest offer as an organizer-configurable, auditable promotion with clear eligibility and redemption rules.
-6. Add secure media storage and official social integrations where the relevant platforms grant API permissions.
-7. Add event schedule publishing, maps, notifications, chat, QR ticket scanning and organizer reporting.
-8. Add a mobile client using the same backend.
-9. Run Chromium/Selenium browser and end-to-end tests on the deployed application.
+## Secrets and browser config
 
-## Branding and media
+- `config.js` contains only the Supabase URL and public publishable key.
+- Edge Function secrets include `SUPABASE_SERVICE_ROLE_KEY`, `PAYSTACK_SECRET_KEY`, `QR_SIGNING_SECRET`, `META_APP_SECRET`, and `SOCIAL_TOKEN_ENCRYPTION_KEY`.
+- Never commit `.env`, service-role keys, Paystack secret keys, Meta app secrets or QR signing secrets.
+- `SOCIAL_TOKEN_ENCRYPTION_KEY` must be base64-encoded 32 random bytes.
+- `QR_SIGNING_SECRET` must be a long random secret.
+- Set `META_GRAPH_VERSION` to a currently supported Meta Graph API version before enabling social connection.
 
-The current palette is an initial warm festival direction, not a verified extraction of the festival's official Instagram brand kit. Replace or refine it after reviewing approved festival artwork. Add the official theme song only when the organizer supplies or licenses the audio. Browsers require a user gesture before audio playback.
+## Browser testing and deployment
 
-## Deployment
+- Run locally with a static server: `python -m http.server 8000`.
+- Selenium test: `python tests/test_festival_ui.py`.
+- GitHub Actions runs Chromium/Selenium checks on pushes and pull requests.
+- GitHub Actions publishes the static site from `main`; GitHub Pages must be enabled for Actions deployment.
 
-The repository is named `amalaandpalmwinefestival.github.io`; configure GitHub Pages to publish from the `main` branch, root folder.
+## Remaining production work
+
+- Select and provision the dedicated Supabase project, apply and validate schema, configure secrets and deploy Edge Functions.
+- Confirm the organizer's ticket categories, ticket prices, capacity, event date/venue and the final 10% promotion rules.
+- Add vendor participation/booth fee pricing and vendor advance-payment discounts once the organizer supplies the fee schedule.
+- Complete vendor product checkout and order fulfillment, email/SMS notifications, refunds and reconciliation.
+- Add social content publishing only after required Meta app review and permissions.
+- Run live browser tests and payment/QR end-to-end tests against the connected production backend.
+- Add official festival artwork, the approved theme song and final Instagram-derived brand refinements.
