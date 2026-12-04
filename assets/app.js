@@ -1,0 +1,235 @@
+(() => {
+  const cfg = window.APF_CONFIG || {};
+  const configured = /^https:\/\//.test(cfg.supabaseUrl || "") && !!cfg.supabasePublishableKey;
+  const client = configured && window.supabase?.createClient
+    ? window.supabase.createClient(cfg.supabaseUrl, cfg.supabasePublishableKey)
+    : null;
+  let currentUser = null;
+  let currentProfile = null;
+
+  const $ = (id) => document.getElementById(id);
+  const esc = (value) => String(value ?? "").replace(/[&<>"']/g, (c) => ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;" }[c]));
+  const money = (kobo) => new Intl.NumberFormat("en-NG",{style:"currency",currency:"NGN",maximumFractionDigits:0}).format(Number(kobo||0)/100);
+  const slugify = (value) => String(value).toLowerCase().trim().replace(/[^a-z0-9]+/g,"-").replace(/^-|-$/g,"").slice(0,48);
+  const message = (node, text, error=false) => { if(node){node.textContent=text;node.style.color=error?"#a12d20":"#315b3e";} };
+  const needBackend = () => { if(client)return true; alert("The database is not connected yet. The Supabase project must be selected and configured before live accounts can be used."); return false; };
+
+  const modal = document.createElement("div");
+  modal.className="apf-modal";
+  modal.id="apfAuthModal";
+  modal.innerHTML=`<section class="apf-dialog" role="dialog" aria-modal="true" aria-labelledby="apfAuthTitle">
+    <button class="apf-close" type="button" aria-label="Close">×</button>
+    <span class="tag">Festival account</span><h2 id="apfAuthTitle">Welcome to the festival.</h2>
+    <p class="apf-muted">Create an account to save your interest, manage tickets and access your participant portal.</p>
+    <form class="apf-form" id="apfAuthForm">
+      <div class="field" id="apfNameWrap"><label for="apfName">Your name</label><input id="apfName" autocomplete="name" placeholder="Full name"></div>
+      <div class="field"><label for="apfEmail">Email address</label><input id="apfEmail" type="email" required autocomplete="email" placeholder="you@example.com"></div>
+      <div class="field"><label for="apfPassword">Password</label><input id="apfPassword" type="password" required minlength="8" autocomplete="current-password" placeholder="At least 8 characters"></div>
+      <button class="btn" id="apfAuthSubmit" type="submit">Create account</button>
+      <p class="apf-message" id="apfAuthMessage" aria-live="polite"></p>
+    </form>
+    <button class="apf-auth-button" id="apfAuthMode" type="button">Already have an account? Sign in</button>
+  </section>`;
+  document.body.appendChild(modal);
+  let authMode="signup";
+  function openAuth(mode="signup"){authMode=mode;modal.classList.add("open");$("apfAuthTitle").textContent=mode==="signup"?"Create your festival account":"Welcome back";$("apfNameWrap").classList.toggle("apf-hidden",mode==="signin");$("apfAuthSubmit").textContent=mode==="signup"?"Create account":"Sign in";$("apfAuthMode").textContent=mode==="signup"?"Already have an account? Sign in":"New here? Create an account";message($("apfAuthMessage"),"");}
+  function closeAuth(){modal.classList.remove("open");}
+  modal.querySelector(".apf-close").addEventListener("click",closeAuth);
+  modal.addEventListener("click",e=>{if(e.target===modal)closeAuth();});
+  $("apfAuthMode").addEventListener("click",()=>openAuth(authMode==="signup"?"signin":"signup"));
+  $("apfAuthForm").addEventListener("submit",async e=>{
+    e.preventDefault();if(!needBackend())return;
+    const email=$("apfEmail").value.trim(),password=$("apfPassword").value,name=$("apfName").value.trim();
+    const submit=$("apfAuthSubmit");submit.disabled=true;
+    try{
+      if(authMode==="signup"){
+        const {data,error}=await client.auth.signUp({email,password,options:{data:{display_name:name}}});
+        if(error)throw error;
+        if(data.session){message($("apfAuthMessage"),"Account created. You are signed in.");closeAuth();}
+        else message($("apfAuthMessage"),"Account created. Check your email to confirm the address, then sign in.");
+      }else{
+        const {error}=await client.auth.signInWithPassword({email,password});if(error)throw error;
+        message($("apfAuthMessage"),"Signed in successfully.");closeAuth();
+      }
+    }catch(err){message($("apfAuthMessage"),err.message||"Authentication failed.",true);}
+    finally{submit.disabled=false;}
+  });
+
+  function addNavAuth(){
+    const nav=document.querySelector(".nav");
+    if(!nav||$("apfNavAuth"))return;
+    const btn=document.createElement("button");btn.id="apfNavAuth";btn.className="apf-auth-button";btn.textContent="Sign in";
+    btn.addEventListener("click",()=>currentUser?signOut():openAuth("signup"));
+    const ticketLink=nav.querySelector('a[href="#tickets"]');nav.insertBefore(btn,ticketLink||nav.lastElementChild);
+  }
+  async function signOut(){if(client)await client.auth.signOut();}
+  async function refreshSession(){
+    if(!client){addNavAuth();const b=$("apfNavAuth");if(b)b.title="Connect the festival database to enable accounts";return;}
+    const {data:{user}}=await client.auth.getUser();currentUser=user;
+    currentProfile=null;
+    if(user){const {data}=await client.from("profiles").select("id,display_name,phone,role").eq("id",user.id).maybeSingle();currentProfile=data;}
+    addNavAuth();const b=$("apfNavAuth");if(b)b.textContent=user?(currentProfile?.display_name||user.email.split("@")[0])+" · Sign out":"Sign in";
+  }
+  if(client){
+    client.auth.onAuthStateChange((_event,session)=>{currentUser=session?.user||null;setTimeout(refreshSession,0);});
+  }
+  addNavAuth();refreshSession();
+
+  async function getPublishedEvent(){
+    const {data,error}=await client.from("events").select("id,name,starts_at,venue_name").eq("status","published").order("starts_at",{ascending:true}).limit(1).maybeSingle();
+    if(error)throw error;return data;
+  }
+
+  // Replace the local-only interest prototype with a persistent, authenticated record.
+  $("interestForm")?.addEventListener("submit",async e=>{
+    e.preventDefault();e.stopImmediatePropagation();
+    if(!needBackend())return;
+    if(!currentUser){openAuth("signup");message($("interestResult"),"Sign in or create an account first so your interest is saved to the festival database.",true);return;}
+    const btn=e.submitter; if(btn)btn.disabled=true;
+    try{
+      const event=await getPublishedEvent();
+      const displayName=$("guestName").value.trim(),phone=$("guestPhone").value.trim();
+      await client.from("profiles").update({display_name:displayName,phone}).eq("id",currentUser.id);
+      const {error}=await client.from("guest_interests").upsert({
+        user_id:currentUser.id,event_id:event?.id??null,category:$("guestInterest").value,group_size:parseInt($("guestCount").value,10)||1
+      },{onConflict:"user_id,event_id,category"});
+      if(error)throw error;
+      message($("interestResult"),"Your interest has been saved to the festival database. The 10% offer applies only when the organizer has activated the matching event promotion.");
+      e.target.reset();
+    }catch(err){message($("interestResult"),err.message||"Could not save your interest.",true);}
+    finally{if(btn)btn.disabled=false;}
+  },true);
+
+  // Real ticket inventory and checkout; all prices and discounts are calculated on the server.
+  const ticketStore=document.createElement("div");ticketStore.id="liveTicketStore";ticketStore.className="apf-live-grid";
+  $("tickets")?.querySelector(".interest-box")?.after(ticketStore);
+  async function loadTicketStore(){
+    if(!client){ticketStore.innerHTML='<div class="apf-live-card"><strong>Online ticket sales</strong><p class="apf-muted">Ticket inventory and checkout will appear here once the festival database is connected.</p></div>';return;}
+    try{
+      const event=await getPublishedEvent();
+      if(!event){ticketStore.innerHTML='<div class="apf-live-card"><strong>Tickets opening soon</strong><p class="apf-muted">The organizer has not published the event and ticket categories yet.</p></div>';return;}
+      const {data:types,error}=await client.from("ticket_types").select("id,name,description,price_kobo,quantity_total,quantity_sold,quantity_reserved").eq("event_id",event.id).eq("is_active",true);
+      if(error)throw error;
+      ticketStore.innerHTML=(types||[]).map(t=>`<article class="apf-live-card"><span class="tag">Official ticket</span><h3>${esc(t.name)}</h3><p class="apf-muted">${esc(t.description||"Festival admission")}</p><strong>${money(t.price_kobo)}</strong><p class="apf-muted">${Math.max(0,t.quantity_total-t.quantity_sold-t.quantity_reserved)} available</p><label class="apf-muted">Quantity <select id="qty-${t.id}">${Array.from({length:Math.min(10,Math.max(1,t.quantity_total-t.quantity_sold-t.quantity_reserved))},(_,i)=>`<option value="${i+1}">${i+1}</option>`).join("")}</select></label><label class="apf-muted">Interest discount code <input id="promo-${t.id}" placeholder="Organizer code (e.g. INTEREST10)"></label><button class="btn" data-buy-ticket="${t.id}">Buy ticket</button></article>`).join("")||'<div class="apf-live-card">Ticket sales are not open yet.</div>';
+      ticketStore.querySelectorAll("[data-buy-ticket]").forEach(btn=>btn.addEventListener("click",async()=>{
+        if(!currentUser){openAuth("signup");return;}
+        btn.disabled=true;const id=btn.dataset.buyTicket;
+        try{const {data,error}=await client.functions.invoke("create-ticket-checkout",{body:{ticket_type_id:id,quantity:Number($("qty-"+id).value),promo_code:$("promo-"+id).value.trim()||null}});if(error)throw error;if(!data?.authorization_url)throw new Error(data?.error||"Checkout unavailable");location.href=data.authorization_url;}
+        catch(err){alert(err.message||"Could not start checkout.");btn.disabled=false;}
+      }));
+    }catch(err){ticketStore.innerHTML='<div class="apf-live-card">Ticket store could not load: '+esc(err.message)+'</div>';}
+  }
+  loadTicketStore();
+
+  // Vendor application is persisted and media is stored in the private festival bucket.
+  $("portalPanel")?.addEventListener("submit",async e=>{
+    if(e.target.id==="vendorForm"){
+      e.preventDefault();e.stopImmediatePropagation();
+      if(!needBackend())return;if(!currentUser){openAuth("signup");return;}
+      const form=e.target,fields=form.querySelectorAll("input,select,textarea"),name=fields[0].value.trim(),category=fields[1].value,email=fields[2].value.trim(),handle=fields[3].value.trim(),description=fields[4].value.trim();
+      const btn=form.querySelector('button[type="submit"]');btn.disabled=true;
+      try{
+        const {data:vendor,error}=await client.from("vendors").insert({owner_user_id:currentUser.id,business_name:name,slug:slugify(name)+"-"+crypto.randomUUID().slice(0,6),category,contact_email:email,instagram_handle:handle,description}).select("id").single();
+        if(error)throw error;
+        const files=fields[5].files||[];
+        for(const file of files){
+          const path=currentUser.id+"/"+vendor.id+"/"+Date.now()+"-"+file.name.replace(/[^a-zA-Z0-9._-]/g,"_");
+          const {error:uploadError}=await client.storage.from("festival-vendor-media").upload(path,file,{contentType:file.type,upsert:false});
+          if(uploadError)throw uploadError;
+          const {error:mediaError}=await client.from("vendor_media").insert({vendor_id:vendor.id,media_type:file.type.startsWith("video/")?"video":"image",storage_path:path,caption:description,moderation_status:"pending"});
+          if(mediaError)throw mediaError;
+        }
+        message($("vendorResult"),"Vendor application saved. Your shop will become active after organizer approval.");
+      }catch(err){message($("vendorResult"),err.message||"Vendor application failed.",true);}
+      finally{btn.disabled=false;}
+    }
+    if(e.target.id==="performerForm"){
+      e.preventDefault();e.stopImmediatePropagation();
+      if(!needBackend())return;if(!currentUser){openAuth("signup");return;}
+      const f=e.target,inputs=f.querySelectorAll("input,textarea"),btn=f.querySelector("button[type=submit");btn.disabled=true;
+      try{const {error}=await client.from("performer_applications").insert({user_id:currentUser.id,act_name:inputs[0].value.trim(),contact_email:inputs[1].value.trim(),description:inputs[2].value.trim()});if(error)throw error;message($("performerResult"),"Performer application submitted to the organizer.");f.reset();}
+      catch(err){message($("performerResult"),err.message||"Application failed.",true);}finally{btn.disabled=false;}
+    }
+  },true);
+
+  async function vendorPortal(){
+    if(!currentUser){openAuth("signup");return;}
+    const panel=$("portalContent");
+    const {data:vendor,error}=await client.from("vendors").select("id,business_name,status,category").eq("owner_user_id",currentUser.id).maybeSingle();
+    if(error)throw error;
+    if(!vendor){panel.innerHTML+='<div class="apf-live-card"><strong>No vendor application found.</strong><p class="apf-muted">Submit the vendor application above to create your shop.</p></div>';return;}
+    const {data:stats}=await client.from("vendor_analytics").select("*").eq("vendor_id",vendor.id).maybeSingle();
+    const {data:connections}=await client.from("social_connections").select("id,provider,handle,status").eq("vendor_id",vendor.id);
+    panel.innerHTML=`<div class="apf-live-card"><span class="tag">${esc(vendor.status)}</span><h3>${esc(vendor.business_name)}</h3><div class="apf-admin-grid"><div class="apf-kpi"><strong>${stats?.interested_customers??0}</strong><span>Interested customers</span></div><div class="apf-kpi"><strong>${stats?.enquiries??0}</strong><span>Enquiries</span></div><div class="apf-kpi"><strong>${stats?.paid_orders??0}</strong><span>Paid shop orders</span></div><div class="apf-kpi"><strong>${money(stats?.shop_gross_kobo??0)}</strong><span>Shop revenue</span></div></div><p class="apf-muted">Interest counts represent explicit customer actions. Sales are counted only after verified payment.</p><div class="apf-actions"><button id="apfConnectInstagram" ${vendor.status!=="approved"?"disabled":""}>Connect Instagram / Facebook</button></div><p class="apf-muted">${connections?.map(c=>esc(c.provider)+" · "+esc(c.handle||"connected")+" · "+esc(c.status)).join("<br>")||"No social accounts connected."}</p></div>`;
+    $("apfConnectInstagram")?.addEventListener("click",async()=>{
+      const {data,error}=await client.functions.invoke("social-oauth-start",{body:{vendor_id:vendor.id}});
+      if(error||!data?.authorization_url){alert(error?.message||data?.error||"Could not start social connection");return;}
+      location.href=data.authorization_url;
+    });
+  }
+
+  async function guestPortal(){
+    if(!currentUser){openAuth("signup");return;}
+    const panel=$("portalContent");
+    const {data:tickets,error}=await client.from("tickets").select("id,ticket_number,status,created_at").eq("user_id",currentUser.id).order("created_at",{ascending:false});
+    if(error)throw error;
+    const list=tickets||[];
+    panel.innerHTML+='<div class="apf-live-card"><h3>Your festival tickets</h3><div id="apfGuestTickets">'+(list.length?list.map(t=>`<div class="apf-live-card"><strong>${esc(t.ticket_number)}</strong> · ${esc(t.status)} <button class="apf-actions" data-qr-ticket="${t.id}">Show QR</button><div id="qr-${t.id}"></div></div>`).join(""):"<p class='apf-muted'>No paid tickets yet. Your tickets appear here after payment confirmation.</p>")+'</div></div>';
+    panel.querySelectorAll("[data-qr-ticket]").forEach(btn=>btn.addEventListener("click",async()=>{
+      const {data,error}=await client.functions.invoke("ticket-qr",{body:{ticket_id:btn.dataset.qrTicket}});
+      if(error||!data?.qr_payload){alert(error?.message||data?.error||"Could not create ticket QR");return;}
+      const target=$("qr-"+btn.dataset.qrTicket);target.innerHTML='<div class="apf-ticket-qr"></div><p class="apf-muted">'+esc(data.ticket_number)+'</p>';
+      if(window.QRCode)new QRCode(target.querySelector(".apf-ticket-qr"),{text:data.qr_payload,width:160,height:160});
+      else target.querySelector(".apf-ticket-qr").textContent=data.qr_payload;
+    }));
+  }
+
+  async function organizerPortal(){
+    if(!currentUser){openAuth("signin");return;}
+    if(currentProfile?.role!=="organizer"){alert("Organizer access is restricted to an account approved by the festival owner.");return;}
+    const panel=$("portalContent");
+    const [interest,vendors,paid,tickets,performers]=await Promise.all([
+      client.from("guest_interests").select("id",{count:"exact",head:true}),
+      client.from("vendors").select("id,business_name,category,status",{count:"exact"}),
+      client.from("orders").select("id",{count:"exact",head:true}).eq("status","paid"),
+      client.from("tickets").select("id",{count:"exact",head:true}),
+      client.from("performer_applications").select("id,act_name,contact_email,status")
+    ]);
+    panel.innerHTML=`<div class="apf-admin-grid"><div class="apf-kpi"><strong>${interest.count??0}</strong><span>Guest interests</span></div><div class="apf-kpi"><strong>${vendors.count??0}</strong><span>Vendor applications</span></div><div class="apf-kpi"><strong>${paid.count??0}</strong><span>Paid ticket orders</span></div><div class="apf-kpi"><strong>${tickets.count??0}</strong><span>Tickets issued</span></div></div>
+    <div class="apf-live-card"><h3>Publish an event</h3><form id="apfEventForm" class="form-grid"><div class="field"><label>Event name</label><input name="name" required></div><div class="field"><label>Event slug</label><input name="slug" placeholder="amala-palmwine-festival"></div><div class="field"><label>Venue</label><input name="venue_name"></div><div class="field"><label>Address</label><input name="venue_address"></div><div class="field"><label>Starts</label><input name="starts_at" type="datetime-local"></div><div class="field"><label>Ends</label><input name="ends_at" type="datetime-local"></div><div class="field"><label>Capacity</label><input name="capacity" type="number" min="0"></div><div class="field"><label>Status</label><select name="status"><option value="draft">Draft</option><option value="published">Publish online</option></select></div><div class="field full"><label>Description</label><textarea name="description"></textarea></div><div class="field full"><button class="btn">Save event</button><p id="apfEventMessage" class="apf-message"></p></div></form></div>
+    <div class="apf-live-card"><h3>Create ticket category</h3><form id="apfTicketTypeForm" class="form-grid"><div class="field"><label>Event</label><select name="event_id" id="apfEventSelect" required></select></div><div class="field"><label>Ticket name</label><input name="name" required placeholder="General admission"></div><div class="field"><label>Price (NGN)</label><input name="price" type="number" min="0" required></div><div class="field"><label>Quantity</label><input name="quantity" type="number" min="1" required></div><div class="field full"><label>Description</label><input name="description"></div><div class="field full"><label><input type="checkbox" name="active" style="width:auto"> Make ticket available immediately</label><button class="btn">Create ticket type</button><p id="apfTicketMessage" class="apf-message"></p></div></form></div>
+    <div class="apf-live-card"><h3>Activate 10% interest offer</h3><form id="apfPromoForm" class="form-grid"><div class="field"><label>Event</label><select name="event_id" id="apfPromoEvent" required></select></div><div class="field"><label>Promotion code</label><input name="code" value="INTEREST10" required></div><div class="field"><label>Discount (%)</label><input name="percent" type="number" min="1" max="100" value="10" required></div><div class="field"><label>Maximum redemptions</label><input name="max_redemptions" type="number" min="1"></div><div class="field full"><label><input type="checkbox" name="active" style="width:auto"> Activate offer</label><button class="btn">Save promotion</button><p id="apfPromoMessage" class="apf-message"></p></div></form></div>
+    <div class="apf-live-card"><h3>Vendor approvals</h3><div id="apfVendorQueue">Loading…</div></div>
+    <div class="apf-live-card"><h3>Performer applications</h3><div id="apfPerformerQueue">Loading…</div></div>
+    <div class="apf-live-card"><h3>Entry scanner</h3><label>Scan QR token or paste ticket QR payload</label><input id="apfScanToken" placeholder="ticket-id.signature"><button class="btn" id="apfScanButton">Verify and check in</button><p id="apfScanResult" class="apf-message"></p></div>`;
+    const {data:events}=await client.from("events").select("id,name").order("created_at",{ascending:false});
+    ["apfEventSelect","apfPromoEvent"].forEach(id=>{const el=$(id);el.innerHTML=(events||[]).map(ev=>`<option value="${ev.id}">${esc(ev.name)}</option>`).join("");});
+    $("apfEventForm").addEventListener("submit",async e=>{e.preventDefault();const f=new FormData(e.target);const name=f.get("name");const payload={name,slug:f.get("slug")||slugify(name)+"-"+Date.now().toString().slice(-5),venue_name:f.get("venue_name"),venue_address:f.get("venue_address"),description:f.get("description"),starts_at:f.get("starts_at")?new Date(f.get("starts_at")).toISOString():null,ends_at:f.get("ends_at")?new Date(f.get("ends_at")).toISOString():null,capacity:f.get("capacity")?Number(f.get("capacity")):null,status:f.get("status")};const {data,error}=await client.from("events").insert(payload).select("id,name").single();message($("apfEventMessage"),error?.message||"Event saved.",!!error);if(data){const option=new Option(data.name,data.id,true,true);$("apfEventSelect").add(option.cloneNode(true));$("apfPromoEvent").add(option);}});
+    $("apfTicketTypeForm").addEventListener("submit",async e=>{e.preventDefault();const f=new FormData(e.target);const {error}=await client.from("ticket_types").insert({event_id:f.get("event_id"),name:f.get("name"),description:f.get("description"),price_kobo:Math.round(Number(f.get("price"))*100),quantity_total:Number(f.get("quantity")),is_active:f.get("active")==="on"});message($("apfTicketMessage"),error?.message||"Ticket category saved.",!!error);});
+    $("apfPromoForm").addEventListener("submit",async e=>{e.preventDefault();const f=new FormData(e.target);const {error}=await client.from("promotion_rules").insert({event_id:f.get("event_id"),code:f.get("code").trim().toUpperCase(),name:"10% Guest Interest Offer",discount_percent:Number(f.get("percent")),requires_interest:true,max_redemptions:f.get("max_redemptions")?Number(f.get("max_redemptions")):null,is_active:f.get("active")==="on"});message($("apfPromoMessage"),error?.message||"Promotion saved.",!!error);});
+    $("apfScanButton").addEventListener("click",async()=>{const {data,error}=await client.functions.invoke("scan-ticket",{body:{ticket_token:$("apfScanToken").value.trim()}});message($("apfScanResult"),error?.message|| (data?.valid?"Valid ticket — checked in.":data?.reason||data?.error||"Invalid ticket"),!!error||!data?.valid);});
+    const vq=$("apfVendorQueue");vq.innerHTML=(vendors.data||[]).map(v=>`<div class="apf-actions"><strong>${esc(v.business_name)}</strong><span>${esc(v.category)} · ${esc(v.status)}</span>${v.status==="pending"?`<button data-vendor-approve="${v.id}">Approve</button><button data-vendor-reject="${v.id}">Reject</button>`:""}</div>`).join("")||"No applications yet.";
+    vq.querySelectorAll("[data-vendor-approve]").forEach(b=>b.onclick=()=>updateVendor(b.dataset.vendorApprove,"approved"));
+    vq.querySelectorAll("[data-vendor-reject]").forEach(b=>b.onclick=()=>updateVendor(b.dataset.vendorReject,"rejected"));
+    const pq=$("apfPerformerQueue");pq.innerHTML=(performers.data||[]).map(p=>`<div class="apf-actions"><strong>${esc(p.act_name)}</strong><span>${esc(p.contact_email)} · ${esc(p.status)}</span>${p.status==="pending"?`<button data-performer-approve="${p.id}">Approve</button><button data-performer-reject="${p.id}">Reject</button>`:""}</div>`).join("")||"No performer applications yet.";
+    pq.querySelectorAll("[data-performer-approve]").forEach(b=>b.onclick=()=>updatePerformer(b.dataset.performerApprove,"approved"));
+    pq.querySelectorAll("[data-performer-reject]").forEach(b=>b.onclick=()=>updatePerformer(b.dataset.performerReject,"rejected"));
+  }
+  async function updateVendor(id,status){const {error}=await client.from("vendors").update({status,approved_at:status==="approved"?new Date().toISOString():null}).eq("id",id);if(error)alert(error.message);else openPortal("organizer");}
+  async function updatePerformer(id,status){const {error}=await client.from("performer_applications").update({status}).eq("id",id);if(error)alert(error.message);else openPortal("organizer");}
+
+  if(typeof window.openPortal==="function"){
+    const original=window.openPortal;
+    window.openPortal=function(role){original(role);setTimeout(async()=>{
+      try{
+        if(role==="guest")await guestPortal();
+        if(role==="vendor")await vendorPortal();
+        if(role==="organizer")await organizerPortal();
+      }catch(err){const p=$("portalContent");if(p)p.innerHTML+='<p class="apf-message">'+esc(err.message)+'</p>';}
+    },50);};
+  }
+
+  const socialStatus=new URLSearchParams(location.search).get("social");
+  if(socialStatus){const labels={connected:"Social account connected. You can now choose approved content for your shop.",cancelled:"Social account connection was cancelled.",expired:"Social connection expired. Please try again.",error:"Social account connection failed. Check the Meta app configuration."};setTimeout(()=>alert(labels[socialStatus]||"Social connection updated."),300);history.replaceState({},document.title,location.pathname+location.hash);}
+  window.APF={client,openAuth,refreshSession};
+})();
