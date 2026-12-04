@@ -161,6 +161,17 @@
     const {data:stats}=await client.from("vendor_analytics").select("*").eq("vendor_id",vendor.id).maybeSingle();
     const {data:connections}=await client.from("social_connections").select("id,provider,handle,status").eq("vendor_id",vendor.id);
     panel.innerHTML=`<div class="apf-live-card"><span class="tag">${esc(vendor.status)}</span><h3>${esc(vendor.business_name)}</h3><div class="apf-admin-grid"><div class="apf-kpi"><strong>${stats?.interested_customers??0}</strong><span>Interested customers</span></div><div class="apf-kpi"><strong>${stats?.enquiries??0}</strong><span>Enquiries</span></div><div class="apf-kpi"><strong>${stats?.paid_orders??0}</strong><span>Paid shop orders</span></div><div class="apf-kpi"><strong>${money(stats?.shop_gross_kobo??0)}</strong><span>Shop revenue</span></div></div><p class="apf-muted">Interest counts represent explicit customer actions. Sales are counted only after verified payment.</p><div class="apf-actions"><button id="apfConnectInstagram" ${vendor.status!=="approved"?"disabled":""}>Connect Instagram / Facebook</button></div><p class="apf-muted">${connections?.map(c=>esc(c.provider)+" · "+esc(c.handle||"connected")+" · "+esc(c.status)).join("<br>")||"No social accounts connected."}</p></div>`;
+    $("apfLoadSocialMedia")?.addEventListener("click",async()=>{
+      const target=$("apfSocialMediaLibrary");target.textContent="Loading your recent Instagram posts…";
+      const {data,error}=await client.functions.invoke("social-media-library",{body:{vendor_id:vendor.id}});
+      if(error||!data?.items){target.textContent=error?.message||data?.error||"Could not load social media.";return;}
+      target.innerHTML=(data.items||[]).map(item=>`<article class="apf-live-card">${item.media_url?`<img src="${esc(item.media_url)}" alt="Instagram media" style="width:100%;max-height:180px;object-fit:cover;border-radius:10px">`:""}<p class="apf-muted">${esc(item.caption.slice(0,160))}</p><button class="btn outline" data-import-social="${esc(item.id)}">Add to my shop</button></article>`).join("")||"No recent media available.";
+      target.querySelectorAll("[data-import-social]").forEach(button=>button.addEventListener("click",async()=>{
+        const item=data.items.find(x=>x.id===button.dataset.importSocial);button.disabled=true;
+        const {error:saveError}=await client.from("vendor_media").insert({vendor_id:vendor.id,media_type:item.media_type==="VIDEO"?"video":"social_post",source_url:item.media_url,permalink:item.permalink,thumbnail_url:item.media_url,caption:item.caption,provider:"instagram",moderation_status:"pending"});
+        if(saveError){alert(saveError.message);button.disabled=false;}else button.textContent="Submitted for approval";
+      }));
+    });
     $("apfConnectInstagram")?.addEventListener("click",async()=>{
       const {data,error}=await client.functions.invoke("social-oauth-start",{body:{vendor_id:vendor.id}});
       if(error||!data?.authorization_url){alert(error?.message||data?.error||"Could not start social connection");return;}
