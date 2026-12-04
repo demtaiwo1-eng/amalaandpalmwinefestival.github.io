@@ -26,7 +26,9 @@ try:
 
     if not driver.execute_script("return !!window.APF"):
         print("Browser console:", driver.get_log("browser"))
-        raise AssertionError("Festival app.js did not initialize")\n\n    auth = wait.until(EC.element_to_be_clickable((By.ID, "apfNavAuth")))
+        raise AssertionError("Festival app.js did not initialize")
+
+    auth = wait.until(EC.element_to_be_clickable((By.ID, "apfNavAuth")))
     auth.click()
     wait.until(EC.visibility_of_element_located((By.ID, "apfAuthModal")))
     assert driver.find_element(By.ID, "apfAuthTitle").text
