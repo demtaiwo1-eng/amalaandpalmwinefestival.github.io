@@ -354,6 +354,30 @@ as $ select * from private.create_ticket_order(p_user_id,p_ticket_type_id,p_quan
 revoke all on function public.create_ticket_order(uuid,uuid,integer,text) from public,anon,authenticated;
 grant execute on function public.create_ticket_order(uuid,uuid,integer,text) to service_role;
 
+
+create or replace function private.cancel_ticket_order(p_order_id uuid)
+returns void language plpgsql security definer set search_path = ''
+as $
+declare v_order public.orders%rowtype;
+begin
+  select * into v_order from public.orders where id=p_order_id for update;
+  if not found or v_order.status<>'pending' then return; end if;
+  update public.orders set status='cancelled' where id=p_order_id;
+  update public.ticket_types tt set quantity_reserved=greatest(0,tt.quantity_reserved-x.qty)
+  from (select ticket_type_id,sum(quantity)::integer qty from public.order_items where order_id=p_order_id group by ticket_type_id) x
+  where tt.id=x.ticket_type_id;
+  update public.payments set status='failed' where order_id=p_order_id and status='pending';
+end;
+$;
+revoke all on function private.cancel_ticket_order(uuid) from public,anon,authenticated;
+grant execute on function private.cancel_ticket_order(uuid) to service_role;
+
+create or replace function public.cancel_ticket_order(p_order_id uuid)
+returns void language sql security invoker set search_path = ''
+as $ select private.cancel_ticket_order(p_order_id) $;
+revoke all on function public.cancel_ticket_order(uuid) from public,anon,authenticated;
+grant execute on function public.cancel_ticket_order(uuid) to service_role;
+
 create or replace function public.finalize_paystack_order(p_order_id uuid,p_reference text,p_amount_kobo bigint,p_payload jsonb)
 returns void language sql security invoker set search_path = ''
 as $ select private.finalize_paystack_order(p_order_id,p_reference,p_amount_kobo,p_payload) $;
