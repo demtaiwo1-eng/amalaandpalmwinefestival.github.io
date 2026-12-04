@@ -56,6 +56,8 @@ Paystack is the initial ticket-payment adapter and expects NGN amounts in kobo. 
 
 ## Browser testing and deployment
 
+Expected GitHub Pages project URL: `https://demtaiwo1-eng.github.io/amalaandpalmwinefestival.github.io/`. Enable it once in **Repository Settings → Pages → Build and deployment → Source: GitHub Actions**. The automated workflow currently cannot create the Pages site because the connected GitHub integration does not have permission to enable Pages for the repository.
+
 - Run locally with a static server: `python -m http.server 8000`.
 - Selenium test: `python tests/test_festival_ui.py`.
 - GitHub Actions runs Chromium/Selenium checks on pushes and pull requests.
