@@ -46,7 +46,7 @@ Deno.serve(async (req: Request) => {
     }
 
     const reference = `APF-${crypto.randomUUID().replaceAll("-", "").toUpperCase()}`;
-    const callbackUrl = Deno.env.get("PAYSTACK_CALLBACK_URL") ?? Deno.env.get("APP_ORIGIN") ?? "https://amalaandpalmwinefestival.github.io";
+    const callbackUrl = Deno.env.get("PAYSTACK_CALLBACK_URL") ?? Deno.env.get("APP_URL") ?? Deno.env.get("APP_ORIGIN") ?? "https://demtaiwo1-eng.github.io/amalaandpalmwinefestival.github.io/";
     const paystackResponse = await fetch("https://api.paystack.co/transaction/initialize", {
       method: "POST",
       headers: { Authorization: `Bearer ${paystackSecret}`, "Content-Type": "application/json" },
