@@ -351,6 +351,7 @@ begin
   if p_quantity < 1 or p_quantity > 20 then raise exception 'invalid_quantity'; end if;
   select * into v_type from public.ticket_types where id=p_ticket_type_id and is_active=true for update;
   if not found then raise exception 'ticket_type_unavailable'; end if;
+  if not exists(select 1 from public.events e where e.id=v_type.event_id and e.status='published') then raise exception 'event_not_published'; end if;
   if v_type.sales_start is not null and now()<v_type.sales_start then raise exception 'sales_not_started'; end if;
   if v_type.sales_end is not null and now()>v_type.sales_end then raise exception 'sales_ended'; end if;
   if v_type.quantity_sold+v_type.quantity_reserved+p_quantity>v_type.quantity_total then raise exception 'sold_out'; end if;
@@ -500,7 +501,7 @@ create policy "organizers manage events" on public.events for all to authenticat
 create policy "users read own profile" on public.profiles for select to authenticated using (id=auth.uid() or private.current_role()='organizer');
 create policy "users update own contact details" on public.profiles for update to authenticated using (id=auth.uid()) with check (id=auth.uid() and role=private.current_role());
 
-create policy "vendor owner reads vendor" on public.vendors for select to authenticated using (owner_user_id=auth.uid() or private.current_role()='organizer');
+create policy "approved vendors public" on public.vendors for select to anon,authenticated using (status='approved' or owner_user_id=auth.uid() or private.current_role()='organizer');
 create policy "vendor owner applies" on public.vendors for insert to authenticated with check (owner_user_id=auth.uid() and status='pending');
 create policy "organizer manages vendors" on public.vendors for all to authenticated using (private.current_role()='organizer') with check (private.current_role()='organizer');
 
