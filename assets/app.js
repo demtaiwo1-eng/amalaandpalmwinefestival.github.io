@@ -230,6 +230,22 @@
   async function updatePerformer(id,status){const {error}=await client.from("performer_applications").update({status}).eq("id",id);if(error)alert(error.message);else openPortal("organizer");}
 
 
+
+  async function loadPublishedProgramme(){
+    if(!client)return;
+    try{
+      const event=await getPublishedEvent();if(!event)return;
+      const {data:items}=await client.from("programme_items").select("title,description,stage_name,category,starts_at,ends_at").eq("event_id",event.id).eq("is_published",true).order("starts_at");
+      const schedule=document.querySelector("#program .schedule");
+      if(schedule&&items?.length){
+        schedule.innerHTML=items.map(item=>`<div class="slot"><small>${item.starts_at?new Date(item.starts_at).toLocaleTimeString([],{hour:"2-digit",minute:"2-digit"}):"FESTIVAL PROGRAMME"} ${item.stage_name?" · "+esc(item.stage_name):""}</small><h3>${esc(item.title)}</h3><p class="notice">${esc(item.description||item.category)}</p></div>`).join("");
+      }
+      const note=document.querySelector(".hero-note");
+      if(note){const details=[event.venue_name,event.starts_at?new Date(event.starts_at).toLocaleDateString():null].filter(Boolean).join(" · ");if(details)note.textContent=details+" · YORUBA CULTURE · LOCAL CUISINE · LIVE STAGE";}
+    }catch(_e){}
+  }
+  loadPublishedProgramme();
+
   // Approved vendor directory and explicit customer-interest signals.
   const vendorDirectory=document.createElement("div");vendorDirectory.id="liveVendorDirectory";vendorDirectory.className="apf-live-grid";
   $("vendors")?.querySelector(".vendor-grid")?.after(vendorDirectory);
