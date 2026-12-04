@@ -29,8 +29,9 @@ Deno.serve(async (req: Request) => {
       const url = Deno.env.get("SUPABASE_URL")!;
       const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
       const admin = createClient(url, serviceKey, { auth: { persistSession: false, autoRefreshToken: false } });
-      const { data: failedPayment } = await admin.from("payments").select("order_id").eq("provider_reference", reference).maybeSingle();
-      if (failedPayment?.order_id) await admin.rpc("cancel_ticket_order", { p_order_id: failedPayment.order_id });
+      const { data: failedPayment } = await admin.from("payments").select("order_id,vendor_enrollment_id").eq("provider_reference", reference).maybeSingle();
+      if (failedPayment?.vendor_enrollment_id) await admin.rpc("cancel_vendor_enrollment", { p_enrollment_id: failedPayment.vendor_enrollment_id });
+      else if (failedPayment?.order_id) await admin.rpc("cancel_ticket_order", { p_order_id: failedPayment.order_id });
       return Response.json({ received: true });
     }
     if (event.event !== "charge.success") return Response.json({ received: true });
@@ -48,7 +49,7 @@ Deno.serve(async (req: Request) => {
     const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
     const admin = createClient(url, serviceKey, { auth: { persistSession: false, autoRefreshToken: false } });
     const { data: payment, error: paymentError } = await admin.from("payments")
-      .select("id,order_id,amount_kobo,currency,status")
+      .select("id,order_id,vendor_enrollment_id,amount_kobo,currency,status")
       .eq("provider_reference", reference).maybeSingle();
     if (paymentError || !payment) return new Response("Payment reference not found", { status: 404 });
     if (payment.status === "succeeded") return Response.json({ received: true, already_processed: true });
@@ -59,18 +60,16 @@ Deno.serve(async (req: Request) => {
       return new Response("Paid amount or currency mismatch", { status: 409 });
     }
 
-    const { error: finalizeError } = await admin.rpc("finalize_paystack_order", {
-      p_order_id: payment.order_id,
-      p_reference: reference,
-      p_amount_kobo: paidAmount,
-      p_payload: {
-        channel: verification.data.channel,
-        paid_at: verification.data.paid_at,
-        gateway_response: verification.data.gateway_response,
-        transaction_id: verification.data.id,
-      },
-    });
-    if (finalizeError) return new Response("Could not finalize paid order", { status: 500 });
+    const paymentPayload = {
+      channel: verification.data.channel,
+      paid_at: verification.data.paid_at,
+      gateway_response: verification.data.gateway_response,
+      transaction_id: verification.data.id,
+    };
+    const finalizeResult = payment.vendor_enrollment_id
+      ? await admin.rpc("finalize_vendor_enrollment", { p_enrollment_id: payment.vendor_enrollment_id, p_reference: reference, p_amount_kobo: paidAmount, p_payload: paymentPayload })
+      : await admin.rpc("finalize_paystack_order", { p_order_id: payment.order_id, p_reference: reference, p_amount_kobo: paidAmount, p_payload: paymentPayload });
+    if (finalizeResult.error) return new Response("Could not finalize paid order", { status: 500 });
     return Response.json({ received: true });
   } catch (_error) {
     return new Response("Webhook processing error", { status: 500 });
