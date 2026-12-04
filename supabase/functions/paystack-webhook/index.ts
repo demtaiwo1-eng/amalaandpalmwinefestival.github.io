@@ -23,10 +23,17 @@ Deno.serve(async (req: Request) => {
     if (!safeEqual(signature.toLowerCase(), expected.toLowerCase())) return new Response("Invalid signature", { status: 401 });
 
     const event = JSON.parse(rawBody);
-    if (event.event !== "charge.success") return Response.json({ received: true });
-
     const reference = event.data?.reference;
     if (typeof reference !== "string") return new Response("Missing reference", { status: 400 });
+    if (event.event === "charge.failed") {
+      const url = Deno.env.get("SUPABASE_URL")!;
+      const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
+      const admin = createClient(url, serviceKey, { auth: { persistSession: false, autoRefreshToken: false } });
+      const { data: failedPayment } = await admin.from("payments").select("order_id").eq("provider_reference", reference).maybeSingle();
+      if (failedPayment?.order_id) await admin.rpc("cancel_ticket_order", { p_order_id: failedPayment.order_id });
+      return Response.json({ received: true });
+    }
+    if (event.event !== "charge.success") return Response.json({ received: true });
 
     // Verify the transaction with Paystack independently; never trust the webhook payload alone.
     const verifyResponse = await fetch(`https://api.paystack.co/transaction/verify/${encodeURIComponent(reference)}`, {
