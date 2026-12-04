@@ -264,17 +264,17 @@
     if(!client){vendorDirectory.innerHTML='<div class="apf-live-card"><p class="apf-muted">Live vendor shops will appear when the festival database is connected.</p></div>';return;}
     const {data:vendors,error}=await client.from("vendors").select("id,business_name,category,description").eq("status","approved").order("business_name");
     if(error){vendorDirectory.textContent=error.message;return;}
-    vendorDirectory.innerHTML=(vendors||[]).map(v=>`<article class="apf-live-card"><span class="tag">${esc(v.category)}</span><h3>${esc(v.business_name)}</h3><p class="apf-muted">${esc(v.description||"Festival vendor")}</p><button class="btn outline" data-vendor-interest="${v.id}">I'm interested</button></article>`).join("")||'<div class="apf-live-card"><p class="apf-muted">Approved vendor shops will be listed here as applications are accepted.</p></div>';
-    vendorDirectory.querySelectorAll("[data-vendor-interest]").forEach(btn=>btn.addEventListener("click",async()=>{
-      if(!currentUser){openAuth("signup");return;}
-      btn.disabled=true;
-      try{
-        const event=await getPublishedEvent();
-        const {data:prior}=await client.from("vendor_interests").select("id").eq("vendor_id",btn.dataset.vendorInterest).eq("user_id",currentUser.id).limit(1);
-        if(!prior?.length){const {error:insertError}=await client.from("vendor_interests").insert({vendor_id:btn.dataset.vendorInterest,user_id:currentUser.id,event_id:event?.id??null,interest_type:"shop"});if(insertError)throw insertError;}
-        btn.textContent="Interest registered";
+    const vendorIds=(vendors||[]).map(v=>v.id);
+    const {data:products}=vendorIds.length?await client.from("vendor_products").select("id,vendor_id,name,description,price_kobo,image_url").in("vendor_id",vendorIds).eq("is_available",true):{data:[]};
+    const productMap=new Map();(products||[]).forEach(p=>{const arr=productMap.get(p.vendor_id)||[];arr.push(p);productMap.set(p.vendor_id,arr);});
+    vendorDirectory.innerHTML=(vendors||[]).map(v=>`<article class="apf-live-card"><span class="tag">${esc(v.category)}</span><h3>${esc(v.business_name)}</h3><p class="apf-muted">${esc(v.description||"Festival vendor")}</p><div>${(productMap.get(v.id)||[]).map(p=>`<div class="apf-actions"><strong>${esc(p.name)}</strong><span>${money(p.price_kobo)}</span><button data-product-interest="${p.id}" data-vendor-id="${v.id}">Interested</button></div>`).join("")}</div><button class="btn outline" data-vendor-interest="${v.id}">I'm interested in this shop</button></article>`).join("")||'<div class="apf-live-card"><p class="apf-muted">Approved vendor shops will be listed here as applications are accepted.</p></div>';
+    const recordInterest=async(btn,vendorId,productId=null)=>{
+      if(!currentUser){openAuth("signup");return;}btn.disabled=true;
+      try{const event=await getPublishedEvent();const query=client.from("vendor_interests").select("id").eq("vendor_id",vendorId).eq("user_id",currentUser.id).eq("interest_type",productId?"product":"shop");if(productId)query.eq("product_id",productId);const {data:prior}=await query.limit(1);if(!prior?.length){const {error:insertError}=await client.from("vendor_interests").insert({vendor_id:vendorId,user_id:currentUser.id,event_id:event?.id??null,interest_type:productId?"product":"shop",product_id:productId});if(insertError)throw insertError;}btn.textContent="Interest registered";
       }catch(err){alert(err.message||"Could not register interest");btn.disabled=false;}
-    }));
+    };
+    vendorDirectory.querySelectorAll("[data-vendor-interest]").forEach(btn=>btn.addEventListener("click",()=>recordInterest(btn,btn.dataset.vendorInterest)));
+    vendorDirectory.querySelectorAll("[data-product-interest]").forEach(btn=>btn.addEventListener("click",()=>recordInterest(btn,btn.dataset.vendorId,btn.dataset.productInterest)));
   }
   loadVendorDirectory();
 
