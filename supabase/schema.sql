@@ -392,6 +392,61 @@ as $ select private.finalize_paystack_order(p_order_id,p_reference,p_amount_kobo
 revoke all on function public.finalize_paystack_order(uuid,text,bigint,jsonb) from public,anon,authenticated;
 grant execute on function public.finalize_paystack_order(uuid,text,bigint,jsonb) to service_role;
 
+
+create or replace function private.save_oauth_state(p_hash text,p_owner uuid,p_vendor uuid,p_expiry timestamptz)
+returns void language sql security definer set search_path=''
+as $ insert into private.oauth_states(state_hash,owner_user_id,vendor_id,expires_at) values(p_hash,p_owner,p_vendor,p_expiry) $;
+revoke all on function private.save_oauth_state(text,uuid,uuid,timestamptz) from public,anon,authenticated;
+grant execute on function private.save_oauth_state(text,uuid,uuid,timestamptz) to service_role;
+create or replace function public.save_oauth_state(p_hash text,p_owner uuid,p_vendor uuid,p_expiry timestamptz)
+returns void language sql security invoker set search_path=''
+as $ select private.save_oauth_state(p_hash,p_owner,p_vendor,p_expiry) $;
+revoke all on function public.save_oauth_state(text,uuid,uuid,timestamptz) from public,anon,authenticated;
+grant execute on function public.save_oauth_state(text,uuid,uuid,timestamptz) to service_role;
+
+create or replace function private.consume_oauth_state(p_hash text)
+returns table(owner_user_id uuid,vendor_id uuid) language plpgsql security definer set search_path=''
+as $
+begin
+  return query delete from private.oauth_states s where s.state_hash=p_hash and s.expires_at>now() returning s.owner_user_id,s.vendor_id;
+end;
+$;
+revoke all on function private.consume_oauth_state(text) from public,anon,authenticated;
+grant execute on function private.consume_oauth_state(text) to service_role;
+create or replace function public.consume_oauth_state(p_hash text)
+returns table(owner_user_id uuid,vendor_id uuid) language sql security invoker set search_path=''
+as $ select * from private.consume_oauth_state(p_hash) $;
+revoke all on function public.consume_oauth_state(text) from public,anon,authenticated;
+grant execute on function public.consume_oauth_state(text) to service_role;
+
+create or replace function private.store_social_token(p_connection_id uuid,p_access text,p_refresh text,p_expiry timestamptz)
+returns void language sql security definer set search_path=''
+as $
+  insert into private.social_tokens(connection_id,access_token_ciphertext,refresh_token_ciphertext,expires_at)
+  values(p_connection_id,p_access,p_refresh,p_expiry)
+  on conflict(connection_id) do update set access_token_ciphertext=excluded.access_token_ciphertext,refresh_token_ciphertext=excluded.refresh_token_ciphertext,expires_at=excluded.expires_at,updated_at=now()
+$;
+revoke all on function private.store_social_token(uuid,text,text,timestamptz) from public,anon,authenticated;
+grant execute on function private.store_social_token(uuid,text,text,timestamptz) to service_role;
+create or replace function public.store_social_token(p_connection_id uuid,p_access text,p_refresh text,p_expiry timestamptz)
+returns void language sql security invoker set search_path=''
+as $ select private.store_social_token(p_connection_id,p_access,p_refresh,p_expiry) $;
+revoke all on function public.store_social_token(uuid,text,text,timestamptz) from public,anon,authenticated;
+grant execute on function public.store_social_token(uuid,text,text,timestamptz) to service_role;
+
+create or replace function private.read_social_token(p_connection_id uuid)
+returns table(access_token_ciphertext text,refresh_token_ciphertext text,expires_at timestamptz)
+language sql security definer set search_path=''
+as $ select t.access_token_ciphertext,t.refresh_token_ciphertext,t.expires_at from private.social_tokens t where t.connection_id=p_connection_id $;
+revoke all on function private.read_social_token(uuid) from public,anon,authenticated;
+grant execute on function private.read_social_token(uuid) to service_role;
+create or replace function public.read_social_token(p_connection_id uuid)
+returns table(access_token_ciphertext text,refresh_token_ciphertext text,expires_at timestamptz)
+language sql security invoker set search_path=''
+as $ select * from private.read_social_token(p_connection_id) $;
+revoke all on function public.read_social_token(uuid) from public,anon,authenticated;
+grant execute on function public.read_social_token(uuid) to service_role;
+
 -- Authorization helpers are private; exposed tables all use RLS.
 alter table public.events enable row level security;
 alter table public.profiles enable row level security;
