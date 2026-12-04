@@ -1,0 +1,35 @@
+name: Festival browser QA
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  chromium-selenium:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install Chrome
+        uses: browser-actions/setup-chrome@v1
+      - name: Install Selenium
+        run: pip install selenium==4.27.1
+      - name: Serve festival site
+        run: |
+          python -m http.server 8000 --directory . > /tmp/festival-http.log 2>&1 &
+          for i in $(seq 1 20); do
+            curl -fsS http://127.0.0.1:8000/ >/dev/null && break
+            sleep 1
+          done
+      - name: Run Chromium and Selenium checks
+        run: python tests/test_festival_ui.py
