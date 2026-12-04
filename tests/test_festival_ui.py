@@ -9,7 +9,8 @@ options = Options()
 options.add_argument("--headless=new")
 options.add_argument("--no-sandbox")
 options.add_argument("--disable-dev-shm-usage")
-options.add_argument("--window-size=1440,1000")\noptions.set_capability("goog:loggingPrefs", {"browser": "ALL"})
+options.add_argument("--window-size=1440,1000")
+options.set_capability("goog:loggingPrefs", {"browser": "ALL"})
 
 driver = webdriver.Chrome(options=options)
 try:
@@ -23,7 +24,9 @@ try:
     assert driver.find_element(By.ID, "tickets").is_displayed()
     assert driver.find_element(By.ID, "portals").is_displayed()
 
-    if not driver.execute_script("return !!window.APF"):\n        print("Browser console:", driver.get_log("browser"))\n        raise AssertionError("Festival app.js did not initialize")\n\n    auth = wait.until(EC.element_to_be_clickable((By.ID, "apfNavAuth")))
+    if not driver.execute_script("return !!window.APF"):
+        print("Browser console:", driver.get_log("browser"))
+        raise AssertionError("Festival app.js did not initialize")\n\n    auth = wait.until(EC.element_to_be_clickable((By.ID, "apfNavAuth")))
     auth.click()
     wait.until(EC.visibility_of_element_located((By.ID, "apfAuthModal")))
     assert driver.find_element(By.ID, "apfAuthTitle").text
