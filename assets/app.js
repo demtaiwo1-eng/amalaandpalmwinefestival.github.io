@@ -218,6 +218,28 @@
   async function updateVendor(id,status){const {error}=await client.from("vendors").update({status,approved_at:status==="approved"?new Date().toISOString():null}).eq("id",id);if(error)alert(error.message);else openPortal("organizer");}
   async function updatePerformer(id,status){const {error}=await client.from("performer_applications").update({status}).eq("id",id);if(error)alert(error.message);else openPortal("organizer");}
 
+
+  // Approved vendor directory and explicit customer-interest signals.
+  const vendorDirectory=document.createElement("div");vendorDirectory.id="liveVendorDirectory";vendorDirectory.className="apf-live-grid";
+  $("vendors")?.querySelector(".vendor-grid")?.after(vendorDirectory);
+  async function loadVendorDirectory(){
+    if(!client){vendorDirectory.innerHTML='<div class="apf-live-card"><p class="apf-muted">Live vendor shops will appear when the festival database is connected.</p></div>';return;}
+    const {data:vendors,error}=await client.from("vendors").select("id,business_name,category,description").eq("status","approved").order("business_name");
+    if(error){vendorDirectory.textContent=error.message;return;}
+    vendorDirectory.innerHTML=(vendors||[]).map(v=>`<article class="apf-live-card"><span class="tag">${esc(v.category)}</span><h3>${esc(v.business_name)}</h3><p class="apf-muted">${esc(v.description||"Festival vendor")}</p><button class="btn outline" data-vendor-interest="${v.id}">I'm interested</button></article>`).join("")||'<div class="apf-live-card"><p class="apf-muted">Approved vendor shops will be listed here as applications are accepted.</p></div>';
+    vendorDirectory.querySelectorAll("[data-vendor-interest]").forEach(btn=>btn.addEventListener("click",async()=>{
+      if(!currentUser){openAuth("signup");return;}
+      btn.disabled=true;
+      try{
+        const event=await getPublishedEvent();
+        const {data:prior}=await client.from("vendor_interests").select("id").eq("vendor_id",btn.dataset.vendorInterest).eq("user_id",currentUser.id).limit(1);
+        if(!prior?.length){const {error:insertError}=await client.from("vendor_interests").insert({vendor_id:btn.dataset.vendorInterest,user_id:currentUser.id,event_id:event?.id??null,interest_type:"shop"});if(insertError)throw insertError;}
+        btn.textContent="Interest registered";
+      }catch(err){alert(err.message||"Could not register interest");btn.disabled=false;}
+    }));
+  }
+  loadVendorDirectory();
+
   if(typeof window.openPortal==="function"){
     const original=window.openPortal;
     window.openPortal=function(role){original(role);setTimeout(async()=>{
