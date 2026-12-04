@@ -10,6 +10,7 @@
 @media(max-width:850px){.navlinks{display:none}.mobile-menu{display:block}.cards,.vendor-grid{grid-template-columns:1fr 1fr}.portal-grid{grid-template-columns:1fr 1fr}.split{grid-template-columns:1fr}.hero{padding-top:65px}.section{padding-top:55px;padding-bottom:55px}}
 @media(max-width:560px){.cards,.vendor-grid,.portal-grid{grid-template-columns:1fr}.hero{min-height:unset;padding:65px 22px}.hero h1{font-size:54px}.section-head{display:block}.cta{display:block;padding:26px}.interest-box form,.form-grid{grid-template-columns:1fr}.field.full{grid-column:auto}.dashstats,.statrow{grid-template-columns:1fr 1fr}.brand{font-size:15px}}
 </style>
+<link rel="stylesheet" href="assets/app.css">
 </head>
 <body>
 <div class="topline">Food • Culture • Music • Community — A celebration of Yoruba heritage</div>
@@ -41,4 +42,8 @@ function closePortal(){document.getElementById('portalPanel').classList.remove('
 function exportInterests(){const rows=getInterests();const csv=['name,email,phone,group,interest,createdAt',...rows.map(r=>[r.name,r.email,r.phone,r.group,r.interest,r.createdAt].map(v=>'"'+String(v||'').replaceAll('"','""')+'"').join(','))].join('\n');const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv'}));a.download='festival-interest-demo.csv';a.click();URL.revokeObjectURL(a.href)}
 const audio=document.getElementById('festivalAudio'),musicButton=document.getElementById('musicButton');musicButton.addEventListener('click',async()=>{if(!audio.src){document.getElementById('musicLabel').textContent='Theme song awaiting organizer audio';return}if(audio.paused){try{await audio.play();musicButton.textContent='Ⅱ';document.getElementById('musicLabel').textContent='Now playing'}catch{document.getElementById('musicLabel').textContent='Tap to play'}}else{audio.pause();musicButton.textContent='▶';document.getElementById('musicLabel').textContent='Paused'}});
 </script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.95.0/dist/umd/supabase.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/qrcodejs@1.0.0/qrcode.min.js"></script>
+<script src="config.js"></script>
+<script src="assets/app.js"></script>
 </body></html>
