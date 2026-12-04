@@ -60,7 +60,7 @@
     if(!nav||$("apfNavAuth"))return;
     const btn=document.createElement("button");btn.id="apfNavAuth";btn.className="apf-auth-button";btn.textContent="Sign in";
     btn.addEventListener("click",()=>currentUser?signOut():openAuth("signup"));
-    const ticketLink=nav.querySelector('a[href="#tickets"]');nav.insertBefore(btn,ticketLink||nav.lastElementChild);
+    const ticketLink=[...nav.children].find(el=>el.matches('a[href="#tickets"]'));nav.insertBefore(btn,ticketLink||nav.lastElementChild);
   }
   async function signOut(){if(client)await client.auth.signOut();}
   async function refreshSession(){
