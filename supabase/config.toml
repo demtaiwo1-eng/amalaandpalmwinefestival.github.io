@@ -1,0 +1,7 @@
+project_id = "SET_AFTER_SUPABASE_PROJECT_IS_SELECTED"
+
+[functions.paystack-webhook]
+verify_jwt = false
+
+[functions.social-oauth-callback]
+verify_jwt = false
