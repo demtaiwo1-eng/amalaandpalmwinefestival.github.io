@@ -146,7 +146,7 @@
     if(e.target.id==="performerForm"){
       e.preventDefault();e.stopImmediatePropagation();
       if(!needBackend())return;if(!currentUser){openAuth("signup");return;}
-      const f=e.target,inputs=f.querySelectorAll("input,textarea"),btn=f.querySelector("button[type=submit");btn.disabled=true;
+      const f=e.target,inputs=f.querySelectorAll("input,textarea"),btn=f.querySelector("button[type=submit]");btn.disabled=true;
       try{const {error}=await client.from("performer_applications").insert({user_id:currentUser.id,act_name:inputs[0].value.trim(),contact_email:inputs[1].value.trim(),description:inputs[2].value.trim()});if(error)throw error;message($("performerResult"),"Performer application submitted to the organizer.");f.reset();}
       catch(err){message($("performerResult"),err.message||"Application failed.",true);}finally{btn.disabled=false;}
     }
