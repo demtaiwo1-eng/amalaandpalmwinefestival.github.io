@@ -226,6 +226,14 @@ create table private.social_tokens (
   updated_at timestamptz not null default now()
 );
 
+create table private.oauth_states (
+  state_hash text primary key,
+  owner_user_id uuid not null references public.profiles(id) on delete cascade,
+  vendor_id uuid references public.vendors(id) on delete cascade,
+  expires_at timestamptz not null,
+  created_at timestamptz not null default now()
+);
+
 create table public.audit_logs (
   id bigint generated always as identity primary key,
   actor_user_id uuid references public.profiles(id),
