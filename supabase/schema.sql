@@ -189,7 +189,8 @@ create table public.order_items (
 
 create table public.payments (
   id uuid primary key default gen_random_uuid(),
-  order_id uuid not null references public.orders(id) on delete cascade,
+  order_id uuid references public.orders(id) on delete cascade,
+  vendor_enrollment_id uuid references public.vendor_enrollments(id) on delete cascade,
   user_id uuid not null references public.profiles(id),
   provider text not null default 'paystack',
   provider_reference text unique,
@@ -199,7 +200,8 @@ create table public.payments (
   authorization_url text,
   paid_at timestamptz,
   provider_payload jsonb,
-  created_at timestamptz not null default now()
+  created_at timestamptz not null default now(),
+  check ((order_id is not null)::integer + (vendor_enrollment_id is not null)::integer = 1)
 );
 
 create table public.tickets (
