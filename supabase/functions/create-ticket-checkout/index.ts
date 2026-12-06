@@ -1,5 +1,8 @@
 import { createClient } from "npm:@supabase/supabase-js@2";
 
+// Hard development lock: do not remove until the owner explicitly authorizes activation.
+const ACTIVATION_HOLD = true;
+
 const cors = {
   "Access-Control-Allow-Origin": Deno.env.get("APP_ORIGIN") ?? "*",
   "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
@@ -12,7 +15,7 @@ const json = (body: unknown, status = 200) =>
 Deno.serve(async (req: Request) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
   if (req.method !== "POST") return json({ error: "method_not_allowed" }, 405);
-  if (Deno.env.get("FESTIVAL_CHECKOUTS_ENABLED") !== "true") return json({ error: "festival_activation_on_hold" }, 423);
+  if (ACTIVATION_HOLD || Deno.env.get("FESTIVAL_CHECKOUTS_ENABLED") !== "true") return json({ error: "festival_activation_on_hold" }, 423);
 
   try {
     const authHeader = req.headers.get("Authorization");
