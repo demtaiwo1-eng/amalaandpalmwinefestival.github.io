@@ -19,7 +19,7 @@ Directly maintained festival web application in `demtaiwo1-eng/amalaandpalmwinef
 - Paystack ticket checkout Edge Function with server-side pricing and inventory reservation.
 - Paystack webhook signature verification and independent transaction verification.
 - Ticket issuance after confirmed payment, owner QR payload generation and organizer-only single-use scanning.
-- Meta OAuth scaffolding for Facebook Pages / Instagram professional accounts, encrypted token storage and an Instagram media picker.
+- Instagram professional-account connection through Meta's Page-linked Instagram Graph API, encrypted token storage and an Instagram-only media picker. Facebook is used only as the OAuth/API bridge; Facebook posts are not imported or published.
 - Chromium/Selenium smoke-test workflow and GitHub Pages deployment workflow.
 
 ## Current production activation status
