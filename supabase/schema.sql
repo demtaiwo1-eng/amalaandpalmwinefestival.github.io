@@ -240,6 +240,10 @@ create table public.vendor_order_items (
   unit_price_kobo bigint not null check (unit_price_kobo >= 0),
   line_total_kobo bigint not null check (line_total_kobo = quantity * unit_price_kobo)
 );
+alter table public.vendor_orders add column fulfillment_status text not null default 'awaiting_fulfillment'
+  check (fulfillment_status in ('awaiting_fulfillment','preparing','ready_for_pickup','dispatched','completed','cancelled'));
+alter table public.vendor_orders add column delivery_notes text;
+
 
 -- Extend payments only after the vendor order tables exist.
 alter table public.payments add column vendor_order_id uuid references public.vendor_orders(id) on delete cascade;
@@ -792,3 +796,19 @@ returns void language sql security invoker set search_path=''
 as $fn$ select private.cancel_vendor_product_order(p_order_id) $fn$;
 revoke all on function public.cancel_vendor_product_order(uuid) from public,anon,authenticated;
 grant execute on function public.cancel_vendor_product_order(uuid) to service_role;
+
+
+-- Vendors can update fulfilment progress only for their own verified paid orders.
+create or replace function public.update_vendor_order_fulfillment(p_order_id uuid,p_status text,p_notes text default null)
+returns void language plpgsql security definer set search_path=''
+as $fn$
+begin
+  if p_status not in ('preparing','ready_for_pickup','dispatched','completed','cancelled') then raise exception 'invalid_fulfillment_status'; end if;
+  update public.vendor_orders o set fulfillment_status=p_status,delivery_notes=left(coalesce(p_notes,''),1000)
+  from public.vendors v
+  where o.id=p_order_id and o.vendor_id=v.id and v.owner_user_id=auth.uid() and o.status='paid';
+  if not found then raise exception 'paid_vendor_order_not_found_or_not_owned'; end if;
+end;
+$fn$;
+revoke all on function public.update_vendor_order_fulfillment(uuid,text,text) from public,anon;
+grant execute on function public.update_vendor_order_fulfillment(uuid,text,text) to authenticated;
