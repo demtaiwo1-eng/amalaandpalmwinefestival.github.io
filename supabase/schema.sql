@@ -325,7 +325,7 @@ create index tickets_status_idx on public.tickets(status);
 -- Profiles are always created as guests. Client-supplied user metadata cannot grant privileged roles.
 create or replace function private.handle_new_user()
 returns trigger language plpgsql security definer set search_path = ''
-as $$$
+as $$
 begin
   insert into public.profiles(id,display_name)
   values (new.id, coalesce(new.raw_user_meta_data->>'display_name',''))
@@ -340,7 +340,7 @@ for each row execute function private.handle_new_user();
 
 create or replace function private.current_role()
 returns public.app_role language sql stable security definer set search_path = ''
-as $$$
+as $$
   select p.role from public.profiles p where p.id = auth.uid()
 $$;
 revoke all on function private.current_role() from public;
@@ -350,7 +350,7 @@ grant execute on function private.current_role() to anon, authenticated;
 -- A paid order is finalized only by the payment webhook using the service role.
 create or replace function private.finalize_paystack_order(p_order_id uuid,p_reference text,p_amount_kobo bigint,p_payload jsonb)
 returns void language plpgsql security definer set search_path = ''
-as $$$
+as $$
 declare v_order public.orders%rowtype;
 begin
   select * into v_order from public.orders where id=p_order_id for update;
