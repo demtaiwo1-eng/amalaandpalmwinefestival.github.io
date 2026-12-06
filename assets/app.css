@@ -193,3 +193,12 @@
 @media(max-width:420px){.overview-grid{grid-template-columns:1fr 1fr}.overview-tile{padding:14px}.overview-tile strong{font-size:17px}}
 
 .marketplace-sources{margin-top:18px;max-width:900px}.marketplace-sources a{color:var(--wine);font-weight:900;text-decoration:underline;text-underline-offset:3px}
+
+/* Prevent long vendor/menu labels from widening the mobile viewport */
+.shop-card,.shop-card-body,.shop-menu{min-width:0;max-width:100%}
+.shop-menu>div{min-width:0;flex-wrap:wrap}
+.shop-menu>div>span{min-width:0;overflow-wrap:anywhere;flex:1 1 145px}
+.shop-menu>div>strong{white-space:normal;text-align:right;overflow-wrap:anywhere}
+.shop-contact{overflow-wrap:anywhere;word-break:break-word}
+.shop-cover strong{overflow-wrap:anywhere;word-break:normal}
+.marketplace-category-strip span{max-width:100%;white-space:normal}
