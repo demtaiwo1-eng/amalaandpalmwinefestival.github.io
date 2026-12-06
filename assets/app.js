@@ -203,6 +203,8 @@
     const panel=$("portalContent");
     const {data:tickets,error}=await client.from("tickets").select("id,ticket_number,status,created_at").eq("user_id",currentUser.id).order("created_at",{ascending:false});
     if(error)throw error;
+    const {data:shopOrders, error:shopOrderError}=await client.from("vendor_orders").select("id,status,total_kobo,fulfillment_status,delivery_notes,created_at").eq("customer_user_id",currentUser.id).order("created_at",{ascending:false}).limit(30);
+    if(shopOrderError)throw shopOrderError;
     const list=tickets||[];
     panel.innerHTML+='<div class="apf-live-card"><h3>Your festival tickets</h3><div id="apfGuestTickets">'+(list.length?list.map(t=>`<div class="apf-live-card"><strong>${esc(t.ticket_number)}</strong> · ${esc(t.status)} <button class="apf-actions" data-qr-ticket="${t.id}">Show QR</button><div id="qr-${t.id}"></div></div>`).join(""):"<p class='apf-muted'>No paid tickets yet. Your tickets appear here after payment confirmation.</p>")+'</div></div>';
     panel.querySelectorAll("[data-qr-ticket]").forEach(btn=>btn.addEventListener("click",async()=>{
@@ -212,6 +214,8 @@
       if(window.QRCode)new QRCode(target.querySelector(".apf-ticket-qr"),{text:data.qr_payload,width:160,height:160});
       else target.querySelector(".apf-ticket-qr").textContent=data.qr_payload;
     }));
+    const orderRows=(shopOrders||[]).map(order=>'<div class="apf-actions"><strong>'+money(order.total_kobo)+'</strong><span class="tag">'+esc(order.status)+'</span><span>'+esc(order.fulfillment_status||"awaiting_fulfillment")+'</span><span class="apf-muted">'+esc(order.delivery_notes||"No vendor update yet")+'</span></div>').join("");
+    panel.insertAdjacentHTML("beforeend",'<div class="apf-live-card"><h3>Your marketplace orders</h3>'+(orderRows||"<p class='apf-muted'>No marketplace purchases yet.</p>")+'</div>');
   }
 
   async function organizerPortal(){
