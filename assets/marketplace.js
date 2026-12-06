@@ -82,7 +82,7 @@
         const user=await currentUser();if(!user){$("apfNavAuth")?.click();alert("Sign in to place a paid order.");return;}
         const qty=Math.max(1,Math.min(20,Number(target.querySelector('[data-qty="'+btn.dataset.buyProduct+'"]')?.value||1)));
         btn.disabled=true;
-        try{const {data,error}=await db.functions.invoke("create-vendor-product-checkout",{body:{vendor_id:btn.dataset.vendorId,items:[{product_id:btn.dataset.buyProduct,quantity:qty}]}});if(error)throw error;if(!data?.authorization_url)throw new Error(data?.error||"Payment checkout unavailable");location.href=data.authorization_url;}
+        try{const {data,error}=await db.functions.invoke("create-vendor-product-checkout",{body:{vendor_id:btn.dataset.vendorId,items:[{product_id:btn.dataset.buyProduct,quantity:qty}],promo_code:target.querySelector("[data-promo-code=\\""+btn.dataset.vendorId+"\\"]")?.value?.trim()||null}});if(error)throw error;if(!data?.authorization_url)throw new Error(data?.error||"Payment checkout unavailable");location.href=data.authorization_url;}
         catch(err){alert(err.message||"Could not start checkout.");btn.disabled=false;}
       }));
       filterDirectory();
