@@ -27,6 +27,14 @@ try:
     assert all(country in cuisines.text for country in ["Nigeria", "Ghana", "Senegal", "North African", "Central African", "Southern Africa"])
     assert driver.find_element(By.ID, "program").is_displayed()
     assert driver.find_element(By.ID, "vendors").is_displayed()
+    assert driver.find_element(By.ID, "publicVendorDirectory").is_displayed()
+    assert len(driver.find_elements(By.CSS_SELECTOR, "#publicVendorDirectory .shop-card")) >= 4
+    assert "UrbanCuisine Ltd" in driver.find_element(By.ID, "publicVendorDirectory").text
+    assert "Nivep Catering Services" in driver.find_element(By.ID, "publicVendorDirectory").text
+    assert driver.find_element(By.ID, "liveVendorShops").is_displayed()
+    assert driver.find_element(By.ID, "festivalFoodPlan").is_displayed()
+    assert driver.find_element(By.ID, "vendorSearch").is_displayed()
+
     assert driver.find_element(By.ID, "tickets").is_displayed()
     assert driver.find_element(By.ID, "portals").is_displayed()
     assert driver.find_element(By.ID, "news").is_displayed()
