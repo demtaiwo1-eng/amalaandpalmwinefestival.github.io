@@ -1518,3 +1518,62 @@ revoke all on function private.review_festival_wallet_topup(uuid,text,uuid,bigin
 create or replace function public.review_festival_wallet_topup(p_topup_id uuid,p_decision text,p_receiving_account_id uuid default null,p_received_amount_kobo bigint default null,p_note text default null) returns void language sql security invoker set search_path='' as $$ select private.review_festival_wallet_topup(p_topup_id,p_decision,p_receiving_account_id,p_received_amount_kobo,p_note) $$;
 revoke all on function public.review_festival_wallet_topup(uuid,text,uuid,bigint,text) from public,anon;
 grant execute on function public.review_festival_wallet_topup(uuid,text,uuid,bigint,text) to authenticated;
+
+
+-- Fresh-install equivalent: vendor wallet token payments.
+-- One-time, guest-authorised wallet tokens for participating vendor purchases.
+create table if not exists public.festival_wallet_vendor_balances(vendor_id uuid primary key references public.vendors(id) on delete cascade,balance_kobo bigint not null default 0 check(balance_kobo>=0),updated_at timestamptz not null default now());
+create table if not exists public.festival_wallet_payments(id uuid primary key default gen_random_uuid(),user_id uuid not null references public.profiles(id) on delete cascade,vendor_id uuid not null references public.vendors(id),amount_kobo bigint not null check(amount_kobo>0),token_hash text not null unique,status text not null default 'pending' check(status in('pending','paid','expired','cancelled')),expires_at timestamptz not null,redeemed_at timestamptz,created_at timestamptz not null default now());
+alter table public.festival_wallet_vendor_balances enable row level security;
+alter table public.festival_wallet_payments enable row level security;
+grant select on public.festival_wallet_vendor_balances to authenticated;
+create policy "vendor owners read settlement balance" on public.festival_wallet_vendor_balances for select to authenticated using(exists(select 1 from public.vendors v where v.id=vendor_id and v.owner_user_id=auth.uid()) or private.has_permission('finance.refund'));
+create or replace function private.create_festival_wallet_payment(p_vendor_id uuid,p_amount_kobo bigint)
+returns text language plpgsql security definer set search_path=''
+as $$
+declare u uuid:=auth.uid(); v public.vendors%rowtype; w public.festival_wallets%rowtype; token text:=replace(gen_random_uuid()::text,'-','');
+begin
+ if u is null then raise exception 'authentication_required'; end if;
+ if p_amount_kobo is null or p_amount_kobo<100 then raise exception 'invalid_payment_amount'; end if;
+ select * into v from public.vendors where id=p_vendor_id and status='approved';
+ if not found then raise exception 'vendor_not_available'; end if;
+ select * into w from public.festival_wallets where user_id=u;
+ if not found or w.balance_kobo<p_amount_kobo then raise exception 'insufficient_festival_wallet_balance'; end if;
+ insert into public.festival_wallet_payments(user_id,vendor_id,amount_kobo,token_hash,expires_at)
+ values(u,p_vendor_id,p_amount_kobo,encode(digest(token,'sha256'),'hex'),now()+interval '5 minutes');
+ return token;
+end $$;
+revoke all on function private.create_festival_wallet_payment(uuid,bigint) from public,anon,authenticated;
+create or replace function public.create_festival_wallet_payment(p_vendor_id uuid,p_amount_kobo bigint)
+returns text language sql security invoker set search_path='' as $$ select private.create_festival_wallet_payment(p_vendor_id,p_amount_kobo) $$;
+revoke all on function public.create_festival_wallet_payment(uuid,bigint) from public,anon;
+grant execute on function public.create_festival_wallet_payment(uuid,bigint) to authenticated;
+
+create or replace function private.redeem_festival_wallet_payment(p_token text)
+returns void language plpgsql security definer set search_path=''
+as $$
+declare u uuid:=auth.uid(); v public.vendors%rowtype; p public.festival_wallet_payments%rowtype; w public.festival_wallets%rowtype; vb bigint;
+begin
+ if u is null then raise exception 'authentication_required'; end if;
+ select * into v from public.vendors where owner_user_id=u and status='approved';
+ if not found then raise exception 'approved_vendor_required'; end if;
+ select * into p from public.festival_wallet_payments where token_hash=encode(digest(trim(p_token),'sha256'),'hex') for update;
+ if not found or p.status<>'pending' then raise exception 'wallet_payment_token_invalid_or_used'; end if;
+ if p.expires_at<=now() then update public.festival_wallet_payments set status='expired' where id=p.id; raise exception 'wallet_payment_token_expired'; end if;
+ if p.vendor_id<>v.id then raise exception 'wallet_payment_wrong_vendor'; end if;
+ select * into w from public.festival_wallets where user_id=p.user_id for update;
+ if not found or w.balance_kobo<p.amount_kobo then raise exception 'insufficient_festival_wallet_balance'; end if;
+ update public.festival_wallets set balance_kobo=balance_kobo-p.amount_kobo,updated_at=now() where user_id=p.user_id returning balance_kobo into vb;
+ insert into public.festival_wallet_ledger(user_id,wallet_number,entry_type,amount_kobo,balance_after_kobo,reference,description)
+ values(p.user_id,w.wallet_number,'festival_spend',-p.amount_kobo,vb,'SPEND-'||replace(p.id::text,'-',''),'Festival purchase at '||v.business_name);
+ insert into public.festival_wallet_vendor_balances(vendor_id,balance_kobo) values(v.id,p.amount_kobo)
+ on conflict(vendor_id) do update set balance_kobo=public.festival_wallet_vendor_balances.balance_kobo+excluded.balance_kobo,updated_at=now();
+ update public.festival_wallet_payments set status='paid',redeemed_at=now() where id=p.id;
+ insert into public.festival_notifications(user_id,notification_type,title,body,data)
+ values(p.user_id,'wallet_purchase','Festival wallet payment completed','Your festival wallet payment at '||v.business_name||' was successful.',jsonb_build_object('vendor_id',v.id,'amount_kobo',p.amount_kobo,'wallet_payment_id',p.id));
+end $$;
+revoke all on function private.redeem_festival_wallet_payment(text) from public,anon,authenticated;
+create or replace function public.redeem_festival_wallet_payment(p_token text)
+returns void language sql security invoker set search_path='' as $$ select private.redeem_festival_wallet_payment(p_token) $$;
+revoke all on function public.redeem_festival_wallet_payment(text) from public,anon;
+grant execute on function public.redeem_festival_wallet_payment(text) to authenticated;
