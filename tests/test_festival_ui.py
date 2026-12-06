@@ -97,6 +97,16 @@ try:
     assert 'refund.processed' in webhook_source and 'refund.failed' in webhook_source
     assert 'passport_stamp_awarded:true' in Path("supabase/functions/scan-ticket/index.ts").read_text(encoding="utf-8")
     assert "Connect Instagram</button>" in app_source
+    # Vendor Food Passport scanner must render during portal load, not only after clicking social-connect.
+    connect_handler = app_source.index('$("apfConnectInstagram")?.addEventListener("click"')
+    scanner_markup = app_source.index("Food Passport vendor scanner", connect_handler)
+    assert 'External Instagram connection is not being activated during development.' in app_source
+    assert 'create-vendor-enrollment-checkout' in app_source
+    assert 'create-vendor-product-checkout' in app_source
+    assert 'Vendor package checkout is on hold.' in app_source
+    assert 'Marketplace checkout is on hold.' in app_source
+    assert scanner_markup > connect_handler
+    assert app_source.index('    });', connect_handler) < scanner_markup
     assert "Connect Instagram / Facebook" not in app_source
     assert '.eq("provider","instagram")' in app_source
     assert 'provider:"instagram"' in oauth_callback
