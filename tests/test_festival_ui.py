@@ -26,6 +26,18 @@ try:
     assert driver.find_element(By.ID, "vendors").is_displayed()
     assert driver.find_element(By.ID, "tickets").is_displayed()
     assert driver.find_element(By.ID, "portals").is_displayed()
+    assert driver.find_element(By.ID, "news").is_displayed()
+    assert len(driver.find_elements(By.CSS_SELECTOR, "#festivalNewsGrid .news-card")) >= 3
+    nav_dropdown = driver.find_element(By.CSS_SELECTOR, ".nav-dropdown")
+    driver.execute_script("arguments[0].open = true", nav_dropdown)
+    assert driver.find_element(By.CSS_SELECTOR, ".nav-dropdown-menu a[href='#news']").is_displayed()
+    cuisine_dropdown = driver.find_element(By.CSS_SELECTOR, ".cuisine-dropdown")
+    driver.execute_script("arguments[0].open = true", cuisine_dropdown)
+    assert len(driver.find_elements(By.CSS_SELECTOR, ".cuisine-grid .cuisine-card")) >= 6
+    audio = driver.find_element(By.ID, "festivalAudio")
+    assert driver.execute_script("return arguments[0].loop", audio)
+    assert "Wale%20Waves" in audio.get_attribute("src")
+    assert driver.find_element(By.ID, "musicButton").is_displayed()
 
     if not driver.execute_script("return !!window.APF"):
         print("Browser console:", driver.get_log("browser"))
@@ -50,6 +62,6 @@ try:
     overflow = driver.execute_script("return document.documentElement.scrollWidth > window.innerWidth + 2")
     assert not overflow, "Mobile layout has horizontal overflow"
 
-    print("PASS: festival landing, portal sections, account modal and mobile layout")
+    print("PASS: festival news, Instagram story surface, dropdown navigation, Wale Waves repeat player, portals, account modal and mobile layout")
 finally:
     driver.quit()
