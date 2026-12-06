@@ -85,3 +85,38 @@
 .community-stories .news-card{min-width:0}
 @media(max-width:900px){.hero-layout{grid-template-columns:1fr;max-width:720px}.hero-layout .hero-inner{max-width:100%}.hero-creative{max-width:600px;width:100%;margin:0 auto}.instagram-grid{grid-template-columns:1fr;max-width:640px;margin-left:auto;margin-right:auto}}
 @media(max-width:560px){.hero-layout{gap:28px}.hero-creative{padding:10px;border-radius:20px}.hero-creative-top,.hero-creative-bottom{font-size:9px}.instagram-source-card{padding:9px}.instagram-card-head{align-items:flex-start;flex-wrap:wrap}.instagram-follow{margin-top:16px}}
+
+
+/* Festival partners, endorsements and business ecosystem */
+.ecosystem-section{position:relative;overflow:hidden;background:radial-gradient(ellipse at 90% 0%,#a95b3526,transparent 38%),linear-gradient(135deg,#32130f,#542017 58%,#29130f);color:#fff7e9}
+.ecosystem-shell{max-width:1240px;margin:0 auto}
+.ecosystem-heading{display:flex;justify-content:space-between;align-items:end;gap:28px;margin-bottom:32px}
+.ecosystem-heading .eyebrow{color:#f4c36e}
+.ecosystem-heading h2{font:700 clamp(36px,5vw,58px)/.98 Georgia,serif;letter-spacing:-.045em;margin:12px 0;color:#fff6e7}
+.ecosystem-heading h2 em{color:#f3bd5d;font-weight:500}
+.ecosystem-heading p{max-width:610px;color:#e8cfc0;line-height:1.75;margin:0}
+.ecosystem-follow{color:#ffd68a;font-size:12px;font-weight:900;white-space:nowrap;border-bottom:1px solid #f3bd5d;padding-bottom:7px}
+.ecosystem-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px}
+.ecosystem-card{position:relative;min-width:0;min-height:390px;padding:25px;border:1px solid #ffffff24;border-radius:22px;background:linear-gradient(145deg,#ffffff14,#ffffff08);box-shadow:0 18px 55px #16080545;display:flex;flex-direction:column;align-items:flex-start}
+.ecosystem-card-kicker,.sponsor-label{font-size:10px;font-weight:900;letter-spacing:.16em;text-transform:uppercase;color:#f4c36e}
+.ecosystem-card h3{font:700 27px/1.05 Georgia,serif;color:#fff8ec;margin:17px 0 10px}
+.ecosystem-card p{font-size:13px;line-height:1.75;color:#e7cfc1;margin:0 0 18px}
+.ecosystem-card>a{margin-top:auto;color:#ffd58a;font-size:12px;font-weight:900}
+.eko-seal{width:94px;height:94px;margin:22px 0 3px;border-radius:50%;border:1px solid #f3bd5d;outline:5px solid #f3bd5d20;display:grid;place-content:center;text-align:center;color:#f3bd5d;background:radial-gradient(circle,#8a432b,#431a13 72%)}
+.eko-seal span{font:900 23px Georgia,serif;letter-spacing:.04em}
+.eko-seal small{font-size:7px;font-weight:900;letter-spacing:.13em;line-height:1.3}
+.ecosystem-status{margin-top:16px;padding-top:12px;border-top:1px solid #ffffff24;color:#f0d2a6;font-size:10px;line-height:1.5}
+.vendor-source-links{display:grid;gap:10px;width:100%;margin-top:5px}
+.vendor-source-links a{display:grid;grid-template-columns:35px 1fr;gap:2px 10px;align-items:center;padding:12px;border:1px solid #ffffff25;border-radius:13px;background:#ffffff0b}
+.vendor-source-links a span{grid-row:span 2;color:#f3bd5d;font:700 22px Georgia,serif}
+.vendor-source-links a b{font-size:12px;color:#fff4e5}
+.vendor-source-links a small{font-size:10px;color:#d7b8a5}
+.culture-monogram{width:80px;height:80px;display:grid;place-items:center;margin:25px 0 3px;border-radius:50%;background:linear-gradient(145deg,#f6ca70,#b56b37);color:#421810;font:700 48px Georgia,serif;box-shadow:0 0 0 7px #f6ca7020}
+.sponsor-invite{display:flex;justify-content:space-between;align-items:center;gap:25px;margin-top:20px;padding:26px 30px;border-radius:20px;background:linear-gradient(100deg,#f2b544,#f4cb7a);color:#421810}
+.sponsor-invite h3{font:700 clamp(23px,3vw,32px) Georgia,serif;margin:8px 0}
+.sponsor-invite p{font-size:13px;line-height:1.6;max-width:660px;margin:0;color:#63351f}
+.sponsor-label{color:#6d321c}
+.sponsor-invite .btn{flex:0 0 auto;background:#421810;color:#fff4e3}
+.ecosystem-disclaimer{font-size:10px;line-height:1.6;color:#d8b9a8;margin:15px 0 0}
+@media(max-width:900px){.ecosystem-grid{grid-template-columns:1fr 1fr}.culture-card{grid-column:1/-1;min-height:300px}}
+@media(max-width:600px){.ecosystem-heading{display:block}.ecosystem-follow{display:inline-block;margin-top:20px}.ecosystem-grid{grid-template-columns:1fr}.culture-card{grid-column:auto}.ecosystem-card{min-height:unset}.sponsor-invite{display:block;padding:23px}.sponsor-invite .btn{display:inline-block;margin-top:18px}}
