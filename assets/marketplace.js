@@ -29,6 +29,19 @@
       panel.classList.add("is-open");panel.setAttribute("aria-hidden","false");document.body.classList.add("marketplace-open");
       document.querySelector(".festival-menu")?.removeAttribute("open");panel.scrollTop=0;$("marketplaceClose")?.focus();return;
     }
+    const vendorPortalLink=event.target.closest('#vendors a[href="#portals"]');
+    if(vendorPortalLink){
+      event.preventDefault();
+      closeMarketplace();
+      document.querySelector(".festival-menu")?.removeAttribute("open");
+      if(typeof window.openPortal==="function"){
+        window.openPortal("vendor");
+      }else{
+        document.getElementById("portals")?.scrollIntoView({behavior:"smooth",block:"start"});
+        document.querySelector('.portal-dropdown')?.setAttribute("open","");
+      }
+      return;
+    }
     if(event.target.closest("#marketplaceClose"))closeMarketplace();
   });
   document.addEventListener("keydown",event=>{if(event.key==="Escape"&&$("vendors")?.classList.contains("is-open"))closeMarketplace();});
