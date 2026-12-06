@@ -115,4 +115,7 @@ The landing page now has a Festival at a Glance overview and an expanded public 
 - Customers can review a vendor only after a verified paid order is marked completed. Reviews enter moderation before appearing publicly.
 - A loyalty wallet awards 1 point per ₦1,000 of verified ticket or marketplace spending. The database transaction ledger prevents duplicate rewards if payment status updates are replayed.
 - Apply migrations `202612070013_event_planning_loyalty_reviews.sql` and `202612070014_approved_vendor_event_plan_leads.sql` to an existing project. Fresh installations include the same SQL in `supabase/schema.sql`.
-- These features still require end-to-end browser testing with real guest and approved vendor accounts. Rewards are a points ledger only; redemption catalogues, cash-equivalent rewards and referral bonuses are not yet enabled.
+- These features still require end-to-end browser testing with real guest and approved vendor accounts. Rewards currently include a points ledger and referral codes. A qualifying first paid purchase of at least ₦1,000 after referral-code claim awards 100 points to each account. A redemption catalogue, cash-equivalent rewards and Food Passport attendance stamps are not yet enabled.
+
+
+Referral implementation: migrations `202612070016_referrals_and_rewards.sql` and `202612070017_qualify_referral_rewards_on_first_purchase.sql` create personal referral codes, one referral claim per account, and idempotent purchase-qualified reward credits. The claim and reward functions run server-side; users cannot directly write their own referral or points records.
