@@ -119,3 +119,15 @@ The landing page now has a Festival at a Glance overview and an expanded public 
 
 
 Referral implementation: migrations `202612070016_referrals_and_rewards.sql` and `202612070017_qualify_referral_rewards_on_first_purchase.sql` create personal referral codes, one referral claim per account, and idempotent purchase-qualified reward credits. The claim and reward functions run server-side; users cannot directly write their own referral or points records.
+
+
+## Food Passport, rewards, refunds and notifications
+
+- Ticket check-in awards a unique Festival Entry stamp. An approved vendor can scan a guest's short-lived signed Food Passport QR and award one stamp per vendor per event. The guest can view their stamp collection in the Guest Portal.
+- Organizers can publish a points catalogue. Guests can redeem points through an atomic server-side transaction; staff can mark rewards fulfilled or reject a request, which returns the reserved points.
+- Guests can request partial or full refunds against successful Paystack payments. Finance staff with the explicit `finance.refund` permission can submit the request to Paystack or reject it. A refund remains processing until Paystack sends a signed `refund.processed` webhook; only a fully refunded transaction is marked refunded in the order/ticket records.
+- Payment, refund, reward and passport events create in-app notifications. The Paystack webhook and user actions dispatch queued email through Brevo when configured.
+- Supabase Edge Function secrets required: `QR_SIGNING_SECRET` (signed ticket and Food Passport QR), `PAYSTACK_SECRET_KEY` (existing Paystack checkout/refunds), `BREVO_API_KEY`, and `BREVO_SENDER_EMAIL`. Set these in Supabase Dashboard → Project Settings → Edge Functions → Secrets; do not put secrets in GitHub or browser config. Without Brevo secrets, notifications remain queued and the in-app inbox still works.
+- New Edge Functions: `food-passport-qr`, `scan-food-passport`, `process-payment-refund`, and `dispatch-festival-notifications`. Existing `scan-ticket` and `paystack-webhook` now award stamps and process refund webhooks.
+- Existing deployments need migrations `202612071800_food_passport_rewards_refunds_notifications.sql`, `202612071801_notification_and_refund_permission_hardening.sql`, and `202612071802_food_passport_stamp_notifications.sql`. The same SQL is included at the end of `supabase/schema.sql` for new installations.
+- Real-money refunds are deliberately not simulated in production. Test the refund lifecycle with a Paystack test-mode transaction and a test key before enabling live refunds. Browser smoke tests do not replace authenticated end-to-end tests with a guest, approved vendor and finance-enabled organizer account.
