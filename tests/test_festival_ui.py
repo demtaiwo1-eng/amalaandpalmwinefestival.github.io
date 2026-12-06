@@ -137,6 +137,7 @@ try:
     assert "apfWalletTopupForm" in app_source and "apfWalletReceivingForm" in app_source
     assert "private.review_festival_wallet_topup" in wallet_migration and "finance.refund" in wallet_migration
     assert "festival_wallet_ledger" in wallet_migration and "balance_kobo" in wallet_migration
+    assert "private.has_permission('finance.read')" in wallet_migration  # Finance readers can view wallet and settlement reports
     assert 'href="#vendors">Open food marketplace' not in Path("index.html").read_text(encoding="utf-8")
     home_source = Path("index.html").read_text(encoding="utf-8")
     marketplace_source = Path("assets/marketplace.js").read_text(encoding="utf-8")
