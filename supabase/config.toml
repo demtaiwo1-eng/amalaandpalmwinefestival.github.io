@@ -5,3 +5,6 @@ verify_jwt = false
 
 [functions.social-oauth-callback]
 verify_jwt = false
+
+[functions.create-vendor-product-checkout]
+verify_jwt = true
