@@ -85,7 +85,10 @@ try:
     driver.execute_script("arguments[0].scrollIntoView({block: 'center'}); arguments[0].click();", vendor_portal_button)
     vendor_category = wait.until(EC.presence_of_element_located((By.CSS_SELECTOR, "#vendorForm select")))
     categories = [option.text for option in vendor_category.find_elements(By.TAG_NAME, "option")]
-    assert "Nigerian cuisine" in categories and "West African cuisine" in categories
+    assert "Nigerian cuisine & local dishes" in categories and "West African cuisine" in categories
+    assert "Non-alcoholic beverages & mocktails" in categories
+    assert "Fashion, textiles & accessories" in categories
+    assert "Sponsors & corporate partners" in categories
     auth_modal = driver.find_element(By.ID, "apfAuthModal")
     if not auth_modal.is_displayed():
         auth = wait.until(EC.element_to_be_clickable((By.ID, "apfNavAuth")))
