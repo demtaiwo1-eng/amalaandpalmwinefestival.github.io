@@ -27,6 +27,7 @@ Deno.serve(async (req: Request) => {
     const body = await req.json();
     const vendorId = body?.vendor_id;
     const items = body?.items;
+    const promoCode = typeof body?.promo_code === "string" ? body.promo_code.trim().toUpperCase().slice(0,32) : null;
     if (typeof vendorId !== "string" || !Array.isArray(items) || items.length < 1 || items.length > 20) {
       return json({ error: "invalid_cart" }, 400);
     }
@@ -38,7 +39,7 @@ Deno.serve(async (req: Request) => {
 
     const admin = createClient(url, serviceKey, { auth: { persistSession: false, autoRefreshToken: false } });
     const { data: reserved, error: reserveError } = await admin.rpc("create_vendor_product_order", {
-      p_user_id: user.id, p_vendor_id: vendorId, p_items: items,
+      p_user_id: user.id, p_vendor_id: vendorId, p_items: items, p_promo_code: promoCode,
     });
     if (reserveError) return json({ error: reserveError.message.replace(/^.*?: /, "") }, 409);
     const order = Array.isArray(reserved) ? reserved[0] : reserved;
@@ -71,7 +72,7 @@ Deno.serve(async (req: Request) => {
       await admin.rpc("cancel_vendor_product_order", { p_order_id: order.order_id });
       return json({ error: "payment_record_failed" }, 500);
     }
-    return json({ order_id: order.order_id, reference, authorization_url: paystack.data.authorization_url, amount_kobo: Number(order.total_kobo) });
+    return json({ order_id: order.order_id, reference, authorization_url: paystack.data.authorization_url, amount_kobo: Number(order.total_kobo), subtotal_kobo: Number(order.subtotal_kobo ?? order.total_kobo), discount_kobo: Number(order.discount_kobo ?? 0), promo_code: promoCode });
   } catch (error) {
     return json({ error: error instanceof Error ? error.message : "unexpected_error" }, 500);
   }
