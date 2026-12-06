@@ -86,3 +86,8 @@ Expected GitHub Pages project URL: `https://demtaiwo1-eng.github.io/amalaandpalm
 - The Wale Waves player follows the compact EPHINTA playback pattern: explicit user-initiated playback, pause/resume, volume and seeking. The selected EPHINTA Wale Waves track repeats continuously; browsers may block autoplay until the visitor presses Play.
 - The public editorial cards remain as a fallback until the Supabase schema is applied and the organizer publishes Instagram-sourced stories.
 
+
+
+## Official Instagram front-page media
+
+The landing page uses Instagram's official embed script for the official festival Reel and public carousel/Reel posts. This displays the original publisher's media in place, with source attribution and outbound links, instead of downloading or rehosting temporary Instagram CDN assets. The embedded media may be unavailable when Instagram scripts are blocked or a visitor's privacy settings prevent third-party embeds; the direct post links remain as fallbacks. The festival editor-curated story feed is rendered separately so it does not overwrite the official Instagram media wall.
