@@ -9,9 +9,9 @@ create table if not exists public.festival_team_members (
   invited_by uuid references auth.users(id) on delete set null,
   joined_at timestamptz not null default now(),
   created_at timestamptz not null default now(),
-  updated_at timestamptz not null default now(),
-  unique(lower(email))
+  updated_at timestamptz not null default now()
 );
+create unique index if not exists festival_team_members_email_uidx on public.festival_team_members(lower(email));
 create table if not exists public.festival_team_invites (
   id uuid primary key default gen_random_uuid(),
   email text not null,
