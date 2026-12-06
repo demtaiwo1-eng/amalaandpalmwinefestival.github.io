@@ -18,6 +18,20 @@
     const a=readPlan();if(!a.some(x=>x.slug===slug))a.push({slug,name,detail});
     writePlan(a);
   }
+  function closeMarketplace(){
+    const panel=$("vendors");if(!panel)return;
+    panel.classList.remove("is-open");panel.setAttribute("aria-hidden","true");document.body.classList.remove("marketplace-open");
+  }
+  document.addEventListener("click",event=>{
+    const trigger=event.target.closest('a[href="#vendors"]');
+    if(trigger){
+      event.preventDefault();const panel=$("vendors");if(!panel)return;
+      panel.classList.add("is-open");panel.setAttribute("aria-hidden","false");document.body.classList.add("marketplace-open");
+      document.querySelector(".festival-menu")?.removeAttribute("open");panel.scrollTop=0;$("marketplaceClose")?.focus();return;
+    }
+    if(event.target.closest("#marketplaceClose"))closeMarketplace();
+  });
+  document.addEventListener("keydown",event=>{if(event.key==="Escape"&&$("vendors")?.classList.contains("is-open"))closeMarketplace();});
   document.querySelectorAll("[data-save-prospect]").forEach(btn=>btn.addEventListener("click",()=>{
     const slug=btn.dataset.saveProspect;savePlan(slug,prospects[slug],"Public business listing · contact directly to confirm menu, price and availability");btn.textContent="Saved to plan";
   }));
