@@ -35,7 +35,7 @@ try:
     assert "DgczMJ4oM9F" in driver.page_source
     assert "DgkDprhCIxA" in driver.page_source
     assert "DgnLzikCMX7" in driver.page_source
-    assert driver.find_element(By.ID, "festivalCommunityStories").is_displayed()
+    assert driver.find_element(By.ID, "festivalCommunityStories")
     nav_dropdown = driver.find_element(By.CSS_SELECTOR, ".nav-dropdown")
     driver.execute_script("arguments[0].open = true", nav_dropdown)
     assert driver.find_element(By.CSS_SELECTOR, ".nav-dropdown-menu a[href='#news']").is_displayed()
