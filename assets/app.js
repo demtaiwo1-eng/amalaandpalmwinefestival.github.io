@@ -231,6 +231,11 @@
       const {data,error}=await client.functions.invoke("social-oauth-start",{body:{vendor_id:vendor.id}});
       if(error||!data?.authorization_url){alert(error?.message||data?.error||"Could not start social connection");return;}
       location.href=data.authorization_url;
+
+    if(vendor.status==="approved"){
+      panel.insertAdjacentHTML("beforeend","<section class='apf-live-card'><h3>Food Passport vendor scanner</h3><p class='apf-muted'>Ask the guest to show their five-minute Food Passport QR from the guest portal.</p><form id='apfVendorPassportScan'><label>Guest QR token<textarea name='token' required></textarea></label><button class='btn'>Award vendor stamp</button><p id='apfVendorPassportResult' class='apf-message'></p></form></section>");
+      $("apfVendorPassportScan")?.addEventListener("submit",async e=>{e.preventDefault();const form=e.currentTarget,button=form.querySelector("button");button.disabled=true;const {data,error}=await client.functions.invoke("scan-food-passport",{body:{passport_token:String(new FormData(form).get("token")).trim()}});message($("apfVendorPassportResult"),error?.message||data?.error||(data?.success?"Stamp awarded.":"Could not award stamp."),!!error||!data?.success);button.disabled=false;if(data?.success)form.reset();});
+    }
     });
   }
 
