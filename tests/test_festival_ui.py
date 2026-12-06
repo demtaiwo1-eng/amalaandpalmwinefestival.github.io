@@ -105,6 +105,10 @@ try:
     for function_name in ['create-ticket-checkout','create-vendor-enrollment-checkout','create-vendor-product-checkout','process-payment-refund','dispatch-festival-notifications']:
         assert 'const ACTIVATION_HOLD = true' in Path(f'supabase/functions/{function_name}/index.ts').read_text(encoding='utf-8')
     assert 'const ACTIVATION_HOLD = true' in app_source
+    assert 'festival_team_members' in app_source and 'festival_team_invites' in app_source
+    assert 'apfTeamInviteForm' in app_source and 'apfCentralPromotions' in app_source
+    assert 'vendors.review' in app_source and 'promotions.manage' in app_source
+    assert 'function guestPortal' in app_source and 'function vendorPortal' in app_source and 'function organizerPortal' in app_source
     assert 'refund.processed' in webhook_source and 'refund.failed' in webhook_source
     assert 'passport_stamp_awarded:true' in Path("supabase/functions/scan-ticket/index.ts").read_text(encoding="utf-8")
     assert "Connect Instagram</button>" in app_source
@@ -126,6 +130,19 @@ try:
     if not driver.execute_script("return !!window.APF"):
         print("Browser console:", driver.get_log("browser"))
         raise AssertionError("Festival app.js did not initialize")
+
+    # Guest and organizer portals must require the correct authenticated account before exposing private data.
+    driver.execute_script("openPortal('guest')")
+    wait.until(EC.visibility_of_element_located((By.ID, "apfAuthModal")))
+    assert driver.find_element(By.ID, "apfAuthTitle").text == "Create your festival account"
+    driver.find_element(By.CSS_SELECTOR, "#apfAuthModal .apf-close").click()
+    driver.execute_script("closePortal()")
+
+    driver.execute_script("openPortal('organizer')")
+    wait.until(EC.visibility_of_element_located((By.ID, "apfAuthModal")))
+    assert driver.find_element(By.ID, "apfAuthTitle").text == "Welcome back"
+    driver.find_element(By.CSS_SELECTOR, "#apfAuthModal .apf-close").click()
+    driver.execute_script("closePortal()")
 
     vendor_portal_button = driver.find_element(By.CSS_SELECTOR, "button[onclick*=vendor]")
     driver.execute_script("arguments[0].scrollIntoView({block: 'center'}); arguments[0].click();", vendor_portal_button)
