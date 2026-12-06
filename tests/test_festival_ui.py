@@ -47,6 +47,9 @@ try:
     assert driver.find_element(By.ID, "liveVendorShops").is_displayed()
     assert driver.find_element(By.ID, "festivalFoodPlan").is_displayed()
     assert driver.find_element(By.ID, "vendorSearch").is_displayed()
+    driver.find_element(By.ID, "marketplaceClose").click()
+    wait.until(lambda d: not d.find_element(By.ID, "vendors").is_displayed())
+    assert not driver.find_element(By.ID, "vendors").is_displayed()
 
     assert driver.find_element(By.ID, "tickets").is_displayed()
     assert driver.find_element(By.ID, "portals").is_displayed()
@@ -64,8 +67,6 @@ try:
     assert "DgkDprhCIxA" in driver.page_source
     assert "DgnLzikCMX7" in driver.page_source
     assert driver.find_element(By.ID, "festivalCommunityStories")
-    driver.find_element(By.ID, "marketplaceClose").click()
-    assert not driver.find_element(By.ID, "vendors").is_displayed()
     driver.execute_script("arguments[0].open = true", nav_dropdown)
     assert driver.find_element(By.CSS_SELECTOR, ".nav-dropdown-menu a[href='#news']").is_displayed()
     assert len(driver.find_elements(By.CSS_SELECTOR, ".cuisine-grid .cuisine-card")) >= 6
