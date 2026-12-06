@@ -19,6 +19,8 @@ try:
     wait = WebDriverWait(driver, 20)
     wait.until(EC.presence_of_element_located((By.CSS_SELECTOR, ".hero h1")))
     assert "Amala" in driver.title
+    assert driver.find_element(By.ID, "festival-overview").is_displayed()
+    assert "13 December 2026" in driver.find_element(By.ID, "festival-overview").text
     assert driver.find_element(By.ID, "experience").is_displayed()
     cuisines = driver.find_element(By.ID, "cuisines")
     assert cuisines.is_displayed()
@@ -28,7 +30,10 @@ try:
     assert driver.find_element(By.ID, "program").is_displayed()
     assert driver.find_element(By.ID, "vendors").is_displayed()
     assert driver.find_element(By.ID, "publicVendorDirectory").is_displayed()
-    assert len(driver.find_elements(By.CSS_SELECTOR, "#publicVendorDirectory .shop-card")) >= 4
+    assert len(driver.find_elements(By.CSS_SELECTOR, "#publicVendorDirectory .shop-card")) >= 37
+    assert "Gourmet Twist" in driver.find_element(By.ID, "publicVendorDirectory").text
+    assert "Boomsky Smoothies" in driver.find_element(By.ID, "publicVendorDirectory").text
+    assert "Beccah's Kitchen" in driver.find_element(By.ID, "publicVendorDirectory").text
     assert "UrbanCuisine Ltd" in driver.find_element(By.ID, "publicVendorDirectory").text
     assert "Nivep Catering Services" in driver.find_element(By.ID, "publicVendorDirectory").text
     assert driver.find_element(By.ID, "liveVendorShops").is_displayed()
