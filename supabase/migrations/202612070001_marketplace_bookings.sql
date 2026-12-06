@@ -20,8 +20,11 @@ create table if not exists public.vendor_booking_enquiries (
   created_at timestamptz not null default now()
 );
 alter table public.vendor_booking_enquiries enable row level security;
+drop policy if exists "customers create own booking enquiries" on public.vendor_booking_enquiries;
 create policy "customers create own booking enquiries" on public.vendor_booking_enquiries for insert to authenticated with check (user_id=auth.uid());
+drop policy if exists "customers and assigned vendors read booking enquiries" on public.vendor_booking_enquiries;
 create policy "customers and assigned vendors read booking enquiries" on public.vendor_booking_enquiries for select to authenticated using (user_id=auth.uid() or exists(select 1 from public.vendors v where v.id=vendor_id and v.owner_user_id=auth.uid()) or private.current_role()='organizer');
+drop policy if exists "vendors update own booking enquiry status" on public.vendor_booking_enquiries;
 create policy "vendors update own booking enquiry status" on public.vendor_booking_enquiries for update to authenticated using (exists(select 1 from public.vendors v where v.id=vendor_id and v.owner_user_id=auth.uid()) or private.current_role()='organizer') with check (exists(select 1 from public.vendors v where v.id=vendor_id and v.owner_user_id=auth.uid()) or private.current_role()='organizer');
 create or replace function private.create_vendor_product_order(p_user_id uuid,p_vendor_id uuid,p_items jsonb)
 returns table(order_id uuid,total_kobo bigint) language plpgsql security definer set search_path=''
