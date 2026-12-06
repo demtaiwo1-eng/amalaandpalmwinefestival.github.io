@@ -47,3 +47,5 @@ create or replace function public.tip_festival_performer(p_performer_application
 returns text language sql security invoker set search_path='' as $$ select private.tip_festival_performer(p_performer_application_id,p_amount_kobo,p_message) $$;
 revoke all on function public.tip_festival_performer(uuid,bigint,text) from public,anon;
 grant execute on function public.tip_festival_performer(uuid,bigint,text) to authenticated;
+
+create policy "vendor owners read their wallet payments" on public.festival_wallet_payments for select to authenticated using(exists(select 1 from public.vendors v where v.id=vendor_id and v.owner_user_id=auth.uid()) or private.has_permission('finance.read') or private.has_permission('finance.refund'));
