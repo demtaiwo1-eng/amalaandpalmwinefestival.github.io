@@ -286,6 +286,22 @@
       }).join("")||"<p class='apf-muted'>Your event plans will appear here after you create one.</p>"}</div></section>
       <section class="apf-live-card" id="apfReviewOrders"><h3>Review completed vendor orders</h3>${(reviewable.data||[]).filter(o=>!reviewed.has(o.id)).map(o=>`<form class="form-grid" data-review-order="${o.id}" data-review-vendor="${o.vendor_id}"><div class="field"><label>Rating</label><select name="rating"><option value="5">★★★★★ Excellent</option><option value="4">★★★★ Very good</option><option value="3">★★★ Good</option><option value="2">★★ Needs improvement</option><option value="1">★ Poor</option></select></div><div class="field"><label>Your experience</label><input name="review_text" maxlength="1200" placeholder="Share a helpful review"></div><div class="field full"><button class="btn outline">Submit review</button></div></form>`).join("")||"<p class='apf-muted'>No completed orders awaiting a review.</p>"}</section>
     `);
+    const [referralCode,claimedReferral,ledger]=await Promise.all([
+      client.from("referral_codes").select("code").eq("user_id",currentUser.id).maybeSingle(),
+      client.from("referral_uses").select("status").eq("referred_user_id",currentUser.id).maybeSingle(),
+      client.from("loyalty_transactions").select("points_delta,reason,created_at").eq("user_id",currentUser.id).order("created_at",{ascending:false}).limit(8)
+    ]);
+    const referralBox=document.createElement("section");
+    referralBox.className="apf-live-card";
+    referralBox.innerHTML="<h3>Invite friends and earn rewards</h3><p class='apf-muted'>Your referral code: <strong>"+esc(referralCode.data?.code||"Preparing…")+"</strong></p><p class='apf-muted'>When a friend registers with your code and completes a qualifying first purchase, both accounts receive 100 bonus points.</p>"+(ledger.data||[]).map(x=>"<div class='apf-actions'><strong>"+esc(x.points_delta)+" points</strong><span>"+esc(x.reason)+"</span></div>").join("")+"<form id='apfClaimReferralForm' class='form-grid'><div class='field'><label>Apply a friend's code</label><input name='code' placeholder='APF-XXXXXXXX' maxlength='12' "+(claimedReferral.data?"disabled":"")+" required></div><div class='field'><label>&nbsp;</label><button class='btn outline' "+(claimedReferral.data?"disabled":"")+">Apply code</button></div><p id='apfReferralMessage' class='apf-message'></p></form>";
+    $("apfEventPlanner")?.after(referralBox);
+    $("apfClaimReferralForm")?.addEventListener("submit",async e=>{
+      e.preventDefault();const form=e.currentTarget,button=form.querySelector("button");button.disabled=true;
+      const code=String(new FormData(form).get("code")||"").trim().toUpperCase();
+      const {error}=await client.rpc("claim_festival_referral_code",{p_code:code});
+      if(error){message($("apfReferralMessage"),error.message,true);button.disabled=false;}
+      else{message($("apfReferralMessage"),"Referral code applied. Bonus points are credited after your first qualifying purchase.");window.openPortal("guest");}
+    });
     $("apfEventPlanForm")?.addEventListener("submit",async e=>{
       e.preventDefault();const form=e.currentTarget,fd=new FormData(form);const min=fd.get("budget_min"),max=fd.get("budget_max");
       if(min&&max&&Number(max)<Number(min)){message($("apfEventPlanMessage"),"Maximum budget must be at least the minimum budget.",true);return;}
