@@ -41,7 +41,7 @@ try:
     partners = driver.find_element(By.ID, "partners")
     assert partners.is_displayed()
     assert "Eko Tourism Foundation" in partners.text
-    assert "Participating businesses" in partners.text
+    assert "Meet the vendor community" in partners.text
     assert "Chief Olorogun Adodo" in partners.text
     assert "not labelled as a paid sponsorship" in partners.text
     assert driver.find_element(By.CSS_SELECTOR, '.sponsor-invite a[href*="instagram.com/amala_and_palmwine_festival"]')
