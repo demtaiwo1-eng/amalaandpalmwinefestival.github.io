@@ -38,6 +38,7 @@ Deno.serve(async (req: Request) => {
       p_ticket_type_id: ticket_type_id,
       p_quantity: quantity,
       p_promo_code: typeof promo_code === "string" && promo_code.trim() ? promo_code.trim() : null,
+      p_central_promo_code: typeof promo_code === "string" && promo_code.trim() ? promo_code.trim() : null,
     });
     if (reserveError) return json({ error: reserveError.message.replace(/^.*?: /, "") }, 409);
     const order = Array.isArray(reserved) ? reserved[0] : reserved;
