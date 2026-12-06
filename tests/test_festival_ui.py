@@ -132,6 +132,13 @@ try:
     assert "private.review_festival_wallet_topup" in wallet_migration and "finance.refund" in wallet_migration
     assert "festival_wallet_ledger" in wallet_migration and "balance_kobo" in wallet_migration
     assert 'href="#vendors">Open food marketplace' not in Path("index.html").read_text(encoding="utf-8")
+    home_source = Path("index.html").read_text(encoding="utf-8")
+    marketplace_source = Path("assets/marketplace.js").read_text(encoding="utf-8")
+    style_source = Path("assets/app.css").read_text(encoding="utf-8")
+    assert 'class="partner-marquee"' in home_source
+    assert "Eko Tourism Foundation" in home_source and "OFFICIAL ENDORSEMENT" in home_source
+    assert "partner-showcase-scroll" in style_source and "prefers-reduced-motion:reduce" in style_source
+    assert "vendorPortalLink" in marketplace_source and 'window.openPortal("vendor")' in marketplace_source
     assert 'items:vendor_order_items(quantity,unit_price_kobo,line_total_kobo,product:vendor_products(name))' in app_source
     assert 'vendor:vendors(business_name)' in app_source
     assert 'Order #' in app_source and 'Fulfilment:' in app_source
@@ -185,6 +192,16 @@ try:
     wait.until(EC.visibility_of_element_located((By.ID, "apfAuthModal")))
     assert driver.find_element(By.ID, "apfAuthTitle").text
 
+    driver.find_element(By.CSS_SELECTOR, "#apfAuthModal .apf-close").click()
+    driver.execute_script("closePortal()")
+
+    # Marketplace's Vendor portal action must close the overlay and open the actual vendor workspace.
+    marketplace_trigger = driver.find_element(By.CSS_SELECTOR, 'a[href="#vendors"]')
+    driver.execute_script("arguments[0].click();", marketplace_trigger)
+    wait.until(lambda d: "is-open" in d.find_element(By.ID, "vendors").get_attribute("class"))
+    driver.find_element(By.CSS_SELECTOR, '#vendors .marketplace-overlay-actions a[href="#portals"]').click()
+    wait.until(EC.visibility_of_element_located((By.ID, "apfAuthModal")))
+    assert driver.find_element(By.ID, "apfAuthTitle").text == "Create your festival account"
     driver.find_element(By.CSS_SELECTOR, "#apfAuthModal .apf-close").click()
     driver.execute_script("closePortal()")
     driver.execute_script("arguments[0].open = false", portal_dropdown)
