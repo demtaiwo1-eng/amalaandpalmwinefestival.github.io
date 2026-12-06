@@ -1,5 +1,7 @@
 (() => {
   const cfg = window.APF_CONFIG || {};
+  // Development hold: payment checkout, refund execution and outbound email stay disabled until explicit owner activation.
+  const ACTIVATION_HOLD = true;
   const configured = /^https:\/\//.test(cfg.supabaseUrl || "") && !!cfg.supabasePublishableKey;
   const client = configured && window.supabase?.createClient
     ? window.supabase.createClient(cfg.supabaseUrl, cfg.supabasePublishableKey)
@@ -120,6 +122,7 @@
       if(error)throw error;
       ticketStore.innerHTML=(types||[]).map(t=>`<article class="apf-live-card"><span class="tag">Official ticket</span><h3>${esc(t.name)}</h3><p class="apf-muted">${esc(t.description||"Festival admission")}</p><strong>${money(t.price_kobo)}</strong><p class="apf-muted">${Math.max(0,t.quantity_total-t.quantity_sold-t.quantity_reserved)} available</p><label class="apf-muted">Quantity <select id="qty-${t.id}">${Array.from({length:Math.min(10,Math.max(1,t.quantity_total-t.quantity_sold-t.quantity_reserved))},(_,i)=>`<option value="${i+1}">${i+1}</option>`).join("")}</select></label><label class="apf-muted">Interest discount code <input id="promo-${t.id}" placeholder="Organizer code (e.g. INTEREST10)"></label><button class="btn" data-buy-ticket="${t.id}">Buy ticket</button></article>`).join("")||'<div class="apf-live-card">Ticket sales are not open yet.</div>';
       ticketStore.querySelectorAll("[data-buy-ticket]").forEach(btn=>btn.addEventListener("click",async()=>{
+        if(ACTIVATION_HOLD){alert("Festival activation is on hold. Ticket checkout is not available yet.");return;}
         if(!currentUser){openAuth("signup");return;}
         btn.disabled=true;const id=btn.dataset.buyTicket;
         try{const {data,error}=await client.functions.invoke("create-ticket-checkout",{body:{ticket_type_id:id,quantity:Number($("qty-"+id).value),promo_code:$("promo-"+id).value.trim()||null}});if(error)throw error;if(!data?.authorization_url)throw new Error(data?.error||"Checkout unavailable");location.href=data.authorization_url;}
@@ -603,7 +606,7 @@
     if(financeAccess){
       const {data:refunds}=await client.from("refund_requests").select("id,amount_kobo,reason,status,created_at,payment:payments(currency,provider_reference)").order("created_at",{ascending:false}).limit(50);
       $("apfRefundQueue").innerHTML=(refunds||[]).map(r=>"<article class='apf-live-card'><strong>"+money(r.amount_kobo)+" "+esc(r.payment?.currency||"NGN")+"</strong><span class='tag'>"+esc(r.status)+"</span><p>"+esc(r.reason)+"</p><small>"+new Date(r.created_at).toLocaleString()+" · "+esc(r.payment?.provider_reference||"")+"</small>"+(r.status==="pending"&&refundApprovalAccess?"<div class='apf-actions'><button data-refund-process='"+r.id+"'>Approve & submit to Paystack</button><button data-refund-reject='"+r.id+"'>Reject</button></div>":"")+"</article>").join("")||"<p class='apf-muted'>No refund requests.</p>";
-      $("apfRefundQueue").querySelectorAll("[data-refund-process]").forEach(b=>b.onclick=async()=>{if(!confirm("Submit this refund to Paystack? This initiates a real money movement."))return;b.disabled=true;const {data,error}=await client.functions.invoke("process-payment-refund",{body:{refund_request_id:b.dataset.refundProcess}});if(error||data?.error){alert(error?.message||data?.error);b.disabled=false;}else{alert(data.message||"Refund submitted.");openPortal("organizer");}});
+      $("apfRefundQueue").querySelectorAll("[data-refund-process]").forEach(b=>b.onclick=async()=>{if(ACTIVATION_HOLD){alert("Refund execution is on hold. No money will be moved.");return;}if(!confirm("Submit this refund to Paystack? This initiates a real money movement."))return;b.disabled=true;const {data,error}=await client.functions.invoke("process-payment-refund",{body:{refund_request_id:b.dataset.refundProcess}});if(error||data?.error){alert(error?.message||data?.error);b.disabled=false;}else{alert(data.message||"Refund submitted.");openPortal("organizer");}});
       $("apfRefundQueue").querySelectorAll("[data-refund-reject]").forEach(b=>b.onclick=async()=>{const note=prompt("Reason for rejecting this refund request:");if(note===null)return;const {error}=await client.rpc("reject_festival_refund_request",{p_refund_request_id:b.dataset.refundReject,p_note:note});if(error)alert(error.message);else{await client.functions.invoke("dispatch-festival-notifications",{body:{}});openPortal("organizer");}});
     }else $("apfRefundQueue").textContent="Your role cannot read refund requests.";
     if(loyaltyAccess){
@@ -614,7 +617,7 @@
       $("apfRewardForm")?.addEventListener("submit",async e=>{e.preventDefault();const fd=new FormData(e.currentTarget);const {error}=await client.from("loyalty_rewards").insert({name:String(fd.get("name")).trim(),points_cost:Number(fd.get("points_cost")),stock_total:fd.get("stock_total")?Number(fd.get("stock_total")):null,description:String(fd.get("description")||"").trim()||null,is_active:fd.get("is_active")==="on"});message($("apfRewardAdminMessage"),error?.message||"Reward saved.",!!error);if(!error)e.currentTarget.reset();});
     }else $("apfRedemptionQueue").textContent="Your role cannot manage rewards.";
     $("apfRewardForm")?.closest("section")?.querySelector("form")?.classList.toggle("apf-hidden",!loyaltyAccess);
-    $("apfDispatchNotifications")?.addEventListener("click",async()=>{const b=$("apfDispatchNotifications");b.disabled=true;const {data,error}=await client.functions.invoke("dispatch-festival-notifications",{body:{}});message($("apfDispatchResult"),error?.message||JSON.stringify(data),!!error);b.disabled=false;});
+    $("apfDispatchNotifications")?.addEventListener("click",async()=>{if(ACTIVATION_HOLD){message($("apfDispatchResult"),"Outbound email delivery is paused during development.");return;}const b=$("apfDispatchNotifications");b.disabled=true;const {data,error}=await client.functions.invoke("dispatch-festival-notifications",{body:{}});message($("apfDispatchResult"),error?.message||JSON.stringify(data),!!error);b.disabled=false;});
     if(!notificationAccess)$("apfDispatchNotifications").disabled=true;
   }
   async function updateMedia(id,status){const {error}=await client.from("vendor_media").update({moderation_status:status}).eq("id",id);if(error)alert(error.message);else openPortal("organizer");}
