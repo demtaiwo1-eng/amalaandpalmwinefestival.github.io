@@ -44,6 +44,8 @@ try:
         print("Browser console:", driver.get_log("browser"))
         raise AssertionError("Festival app.js did not initialize")
 
+    portal_dropdown = driver.find_element(By.CSS_SELECTOR, ".portal-dropdown")
+    driver.execute_script("arguments[0].open = true", portal_dropdown)
     vendor_portal_button = driver.find_element(By.CSS_SELECTOR, "button[onclick*=vendor]")
     driver.execute_script("arguments[0].scrollIntoView({block: 'center'}); arguments[0].click();", vendor_portal_button)
     vendor_category = wait.until(EC.presence_of_element_located((By.CSS_SELECTOR, "#vendorForm select")))
