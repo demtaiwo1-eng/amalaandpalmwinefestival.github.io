@@ -30,15 +30,15 @@ Deno.serve(async(req:Request)=>{
   const page=pages.data.find((p:any)=>p.instagram_business_account)??pages.data[0];
   const pageToken=page.access_token??userToken;
   const scopes=(Deno.env.get("META_SCOPES")??"pages_show_list,pages_read_engagement,instagram_basic,instagram_content_publish").split(",");
-  const save=async(provider:"facebook"|"instagram",externalId:string,handle:string,token:string)=>{
-   const {data:connection,error}=await admin.from("social_connections").insert({owner_user_id:saved.owner_user_id,vendor_id:saved.vendor_id,provider,external_account_id:externalId,handle,scopes,status:"connected",connected_at:new Date().toISOString()}).select("id").single();
+  const save=async(externalId:string,handle:string,token:string)=>{
+   const {data:connection,error}=await admin.from("social_connections").insert({owner_user_id:saved.owner_user_id,vendor_id:saved.vendor_id,provider:"instagram",external_account_id:externalId,handle,scopes,status:"connected",connected_at:new Date().toISOString()}).select("id").single();
    if(error||!connection)throw new Error("social_connection_record_failed");
    const ciphertext=await encryptToken(token);
    const {error:storeError}=await admin.rpc("store_social_token",{p_connection_id:connection.id,p_access:ciphertext,p_refresh:null,p_expiry:longData.expires_in?new Date(Date.now()+longData.expires_in*1000).toISOString():null});
    if(storeError)throw new Error("social_token_storage_failed");
   };
-  await save("facebook",page.id,page.name,pageToken);
-  if(page.instagram_business_account)await save("instagram",page.instagram_business_account.id,"@"+(page.instagram_business_account.username??""),pageToken);
+  if(!page.instagram_business_account)throw new Error("instagram_professional_account_required");
+  await save(page.instagram_business_account.id,"@"+(page.instagram_business_account.username??""),pageToken);
   return Response.redirect(origin+"/?social=connected",302);
  }catch(_e){return Response.redirect(origin+"/?social=error",302);}
 });
