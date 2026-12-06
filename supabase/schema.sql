@@ -423,7 +423,7 @@ begin
   values(v_order,v_type.id,p_quantity,v_type.price_kobo,v_subtotal);
   return query select v_order,v_subtotal-v_discount,v_discount;
 end;
-$;
+$$;
 revoke all on function private.create_ticket_order(uuid,uuid,integer,text) from public,anon,authenticated;
 grant execute on function private.create_ticket_order(uuid,uuid,integer,text) to service_role;
 
@@ -448,7 +448,7 @@ begin
   returning id into v_enrollment;
   return query select v_enrollment,v_package.fee_kobo-v_discount,v_discount;
 end;
-$;
+$$;
 revoke all on function private.create_vendor_enrollment(uuid,uuid,uuid) from public,anon,authenticated;
 grant execute on function private.create_vendor_enrollment(uuid,uuid,uuid) to service_role;
 create or replace function public.create_vendor_enrollment(p_user_id uuid,p_vendor_id uuid,p_package_id uuid)
@@ -473,7 +473,7 @@ begin
   update public.vendor_enrollments set status='paid',paid_at=now() where id=p_enrollment_id;
   update public.vendor_packages set reserved_count=greatest(0,reserved_count-1),sold_count=sold_count+1 where id=v_enrollment.package_id;
 end;
-$;
+$$;
 revoke all on function private.finalize_vendor_enrollment(uuid,text,bigint,jsonb) from public,anon,authenticated;
 grant execute on function private.finalize_vendor_enrollment(uuid,text,bigint,jsonb) to service_role;
 create or replace function public.finalize_vendor_enrollment(p_enrollment_id uuid,p_reference text,p_amount_kobo bigint,p_payload jsonb)
@@ -493,7 +493,7 @@ begin
   update public.vendor_packages set reserved_count=greatest(0,reserved_count-1) where id=v_enrollment.package_id;
   update public.payments set status='failed' where vendor_enrollment_id=p_enrollment_id and status='pending';
 end;
-$;
+$$;
 revoke all on function private.cancel_vendor_enrollment(uuid) from public,anon,authenticated;
 grant execute on function private.cancel_vendor_enrollment(uuid) to service_role;
 create or replace function public.cancel_vendor_enrollment(p_enrollment_id uuid)
@@ -525,7 +525,7 @@ begin
   update public.payments set status='failed' where order_id=p_order_id and status='pending';
   update public.promotion_rules set reserved_redemptions=greatest(0,reserved_redemptions-1) where id=v_order.promotion_id;
 end;
-$;
+$$;
 revoke all on function private.cancel_ticket_order(uuid) from public,anon,authenticated;
 grant execute on function private.cancel_ticket_order(uuid) to service_role;
 
@@ -559,7 +559,7 @@ as $$
 begin
   return query delete from private.oauth_states s where s.state_hash=p_hash and s.expires_at>now() returning s.owner_user_id,s.vendor_id;
 end;
-$;
+$$;
 revoke all on function private.consume_oauth_state(text) from public,anon,authenticated;
 grant execute on function private.consume_oauth_state(text) to service_role;
 create or replace function public.consume_oauth_state(p_hash text)
@@ -574,7 +574,7 @@ as $$
   insert into private.social_tokens(connection_id,access_token_ciphertext,refresh_token_ciphertext,expires_at)
   values(p_connection_id,p_access,p_refresh,p_expiry)
   on conflict(connection_id) do update set access_token_ciphertext=excluded.access_token_ciphertext,refresh_token_ciphertext=excluded.refresh_token_ciphertext,expires_at=excluded.expires_at,updated_at=now()
-$;
+$$;
 revoke all on function private.store_social_token(uuid,text,text,timestamptz) from public,anon,authenticated;
 grant execute on function private.store_social_token(uuid,text,text,timestamptz) to service_role;
 create or replace function public.store_social_token(p_connection_id uuid,p_access text,p_refresh text,p_expiry timestamptz)
