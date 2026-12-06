@@ -239,7 +239,7 @@
     <div class="apf-live-card"><h3>Marketing media moderation</h3><div id="apfMediaQueue">Loading…</div></div>
     <div class="apf-live-card"><h3>Performer applications</h3><div id="apfPerformerQueue">Loading…</div></div>
     <div class="apf-live-card"><h3>Entry scanner</h3><label>Scan QR token or paste ticket QR payload</label><input id="apfScanToken" placeholder="ticket-id.signature"><div class="apf-actions"><button class="btn" id="apfScanButton">Verify and check in</button><button class="btn outline" id="apfStartCamera">Start camera scanner</button></div><div id="apfQrReader" style="max-width:420px;margin-top:12px"></div><p id="apfScanResult" class="apf-message"></p></div>`;
-    panel.insertAdjacentHTML("beforeend",\`
+    panel.insertAdjacentHTML("beforeend",`
       <div class="apf-live-card"><h3>Instagram news & highlights studio</h3>
         <p class="apf-muted">Use Instagram posts and ads only. Record the subject and dissect the visual approach. Publish a story with a link back to Instagram. Reuse a photo only when you own it or have explicit permission.</p>
         <form id="apfFestivalStoryForm" class="form-grid">
@@ -259,9 +259,9 @@
           <div class="field full"><button class="btn">Save Instagram story & creative review</button><p id="apfFestivalStoryMessage" class="apf-message" aria-live="polite"></p></div>
         </form>
         <details class="content-dropdown" style="margin-top:14px"><summary>Recent Instagram creative reviews</summary><div id="apfInstagramReviewList" class="apf-live-grid"><p class="apf-muted">Loading reviews…</p></div></details>
-      </div>\`);
+      </div>`);
     const {data:creativeReviews}=await client.from("instagram_creative_reviews").select("subject,source_permalink,visual_analysis,marketing_angle,created_at").order("created_at",{ascending:false}).limit(12);
-    $("apfInstagramReviewList").innerHTML=(creativeReviews||[]).map(review=>\`<article class="apf-live-card"><strong>\${esc(review.subject)}</strong><p class="apf-muted">\${esc(review.visual_analysis)}</p><p class="apf-muted"><strong>Marketing adaptation:</strong> \${esc(review.marketing_angle)}</p><a href="\${esc(review.source_permalink)}" target="_blank" rel="noopener noreferrer">Open Instagram source ↗</a></article>\`).join("")||"<p class='apf-muted'>No creative reviews saved yet.</p>";
+    $("apfInstagramReviewList").innerHTML=(creativeReviews||[]).map(review=>`<article class="apf-live-card"><strong>${esc(review.subject)}</strong><p class="apf-muted">${esc(review.visual_analysis)}</p><p class="apf-muted"><strong>Marketing adaptation:</strong> ${esc(review.marketing_angle)}</p><a href="${esc(review.source_permalink)}" target="_blank" rel="noopener noreferrer">Open Instagram source ↗</a></article>`).join("")||"<p class='apf-muted'>No creative reviews saved yet.</p>";
     $("apfFestivalStoryForm").addEventListener("submit",async e=>{
       e.preventDefault();
       const form=e.currentTarget, data=new FormData(form), note=$("apfFestivalStoryMessage");
@@ -285,7 +285,7 @@
       form.reset();
       if(window.refreshFestivalNews)await window.refreshFestivalNews();
       const {data:latestReviews}=await client.from("instagram_creative_reviews").select("subject,source_permalink,visual_analysis,marketing_angle,created_at").order("created_at",{ascending:false}).limit(12);
-      $("apfInstagramReviewList").innerHTML=(latestReviews||[]).map(review=>\`<article class="apf-live-card"><strong>\${esc(review.subject)}</strong><p class="apf-muted">\${esc(review.visual_analysis)}</p><p class="apf-muted"><strong>Marketing adaptation:</strong> \${esc(review.marketing_angle)}</p><a href="\${esc(review.source_permalink)}" target="_blank" rel="noopener noreferrer">Open Instagram source ↗</a></article>\`).join("")||"<p class='apf-muted'>No creative reviews saved yet.</p>";
+      $("apfInstagramReviewList").innerHTML=(latestReviews||[]).map(review=>`<article class="apf-live-card"><strong>${esc(review.subject)}</strong><p class="apf-muted">${esc(review.visual_analysis)}</p><p class="apf-muted"><strong>Marketing adaptation:</strong> ${esc(review.marketing_angle)}</p><a href="${esc(review.source_permalink)}" target="_blank" rel="noopener noreferrer">Open Instagram source ↗</a></article>`).join("")||"<p class='apf-muted'>No creative reviews saved yet.</p>";
     });
     const {data:events}=await client.from("events").select("id,name").order("created_at",{ascending:false});
     ["apfEventSelect","apfPromoEvent","apfProgrammeEvent"].forEach(id=>{const el=$(id);el.innerHTML=(events||[]).map(ev=>`<option value="${ev.id}">${esc(ev.name)}</option>`).join("");});
