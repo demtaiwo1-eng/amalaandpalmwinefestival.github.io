@@ -231,10 +231,8 @@
       $("apfProductForm").addEventListener("submit",async e=>{e.preventDefault();const f=new FormData(e.target);const {error}=await client.from("vendor_products").insert({vendor_id:vendor.id,name:f.get("name"),description:f.get("description"),price_kobo:Math.round(Number(f.get("price"))*100),sale_price_kobo:f.get("sale_price")?Math.round(Number(f.get("sale_price"))*100):null,promotion_label:f.get("promotion_label")||null,image_url:f.get("image_url")||null});message($("apfProductMessage"),error?.message||"Product added to your shop.",!!error);if(!error)vendorPortal();});
     }
     $("apfConnectInstagram")?.addEventListener("click",async()=>{
-      const {data,error}=await client.functions.invoke("social-oauth-start",{body:{vendor_id:vendor.id}});
-      if(error||!data?.authorization_url){alert(error?.message||data?.error||"Could not start social connection");return;}
-      location.href=data.authorization_url;
-
+      message($("apfSocialMediaLibrary"),"External Instagram connection is not being activated during development.",true);
+    });
     if(vendor.status==="approved"){
       panel.insertAdjacentHTML("beforeend","<section class='apf-live-card'><h3>Food Passport vendor scanner</h3><p class='apf-muted'>Ask the guest to show their five-minute Food Passport QR from the guest portal. Scan it with your camera or paste its token.</p><button type='button' id='apfStartPassportCamera' class='btn outline'>Scan guest QR with camera</button><div id='apfPassportReader'></div><form id='apfVendorPassportScan'><label>Guest QR token<textarea name='token' required></textarea></label><button class='btn'>Award vendor stamp</button><p id='apfVendorPassportResult' class='apf-message'></p></form></section>");
       $("apfVendorPassportScan")?.addEventListener("submit",async e=>{e.preventDefault();const form=e.currentTarget,button=form.querySelector("button");button.disabled=true;const {data,error}=await client.functions.invoke("scan-food-passport",{body:{passport_token:String(new FormData(form).get("token")).trim()}});message($("apfVendorPassportResult"),error?.message||data?.error||(data?.success?"Stamp awarded.":"Could not award stamp."),!!error||!data?.success);button.disabled=false;if(data?.success)form.reset();});
@@ -244,7 +242,6 @@
         catch(err){message($("apfVendorPassportResult"),err.message||"Camera access failed.",true);}
       });
     }
-    });
   }
 
   async function guestPortal(){
@@ -322,11 +319,11 @@
     const rewardBox=document.createElement("section");rewardBox.className="apf-live-card";
     rewardBox.innerHTML="<h3>Redeem reward points</h3>"+(rewards.data||[]).map(r=>"<div class='apf-actions'><strong>"+esc(r.name)+" · "+Number(r.points_cost).toLocaleString()+" points</strong><span>"+esc(r.description||"")+"</span><button data-reward='"+r.id+"'>Redeem</button></div>").join("")+"<h4>My redemptions</h4>"+(redemptions.data||[]).map(r=>"<div class='apf-actions'>"+esc(r.reward?.name||"Reward")+" · "+esc(r.status)+"</div>").join("");
     passport.after(rewardBox);
-    rewardBox.querySelectorAll("[data-reward]").forEach(b=>b.onclick=async()=>{if(!confirm("Redeem this reward?"))return;const {error}=await client.rpc("redeem_festival_reward",{p_reward_id:b.dataset.reward});if(error)alert(error.message);else{await client.functions.invoke("dispatch-festival-notifications",{body:{}});window.openPortal("guest");}});
+    rewardBox.querySelectorAll("[data-reward]").forEach(b=>b.onclick=async()=>{if(!confirm("Redeem this reward?"))return;const {error}=await client.rpc("redeem_festival_reward",{p_reward_id:b.dataset.reward});if(error)alert(error.message);else{/* email dispatch intentionally not triggered by in-app guest actions during development hold */window.openPortal("guest");}});
     const paymentBox=document.createElement("section");paymentBox.className="apf-live-card";
     paymentBox.innerHTML="<h3>Payments and refunds</h3>"+(payments.data||[]).map(p=>"<div class='apf-live-card'><strong>"+money(p.amount_kobo)+" "+esc(p.currency)+" · "+esc(p.status)+"</strong>"+(p.status==="succeeded"?"<form data-refund='"+p.id+"'><label>Refund amount (NGN)<input name='amount' type='number' min='1' step='.01' max='"+(p.amount_kobo/100)+"' required></label><label>Reason<textarea name='reason' minlength='8' maxlength='1500' required></textarea></label><button class='btn outline'>Request refund</button></form>":"")+"</div>").join("")||"<p class='apf-muted'>No payment records yet.</p>";
     rewardBox.after(paymentBox);
-    paymentBox.querySelectorAll("[data-refund]").forEach(form=>form.onsubmit=async e=>{e.preventDefault();const fd=new FormData(form);const {error}=await client.rpc("request_festival_refund",{p_payment_id:form.dataset.refund,p_amount_kobo:Math.round(Number(fd.get("amount"))*100),p_reason:String(fd.get("reason")).trim()});if(error)alert(error.message);else{await client.functions.invoke("dispatch-festival-notifications",{body:{}});alert("Refund request submitted.");window.openPortal("guest");}});
+    paymentBox.querySelectorAll("[data-refund]").forEach(form=>form.onsubmit=async e=>{e.preventDefault();const fd=new FormData(form);const {error}=await client.rpc("request_festival_refund",{p_payment_id:form.dataset.refund,p_amount_kobo:Math.round(Number(fd.get("amount"))*100),p_reason:String(fd.get("reason")).trim()});if(error)alert(error.message);else{/* email dispatch intentionally not triggered by in-app guest actions during development hold */alert("Refund request submitted.");window.openPortal("guest");}});
     const noticeBox=document.createElement("section");noticeBox.className="apf-live-card";
     noticeBox.innerHTML="<h3>Notifications</h3>"+(notifications.data||[]).map(n=>"<div class='apf-actions'><span><strong>"+esc(n.title)+"</strong><br>"+esc(n.body)+"</span>"+(!n.read_at?"<button data-notice='"+n.id+"'>Mark read</button>":"")+"</div>").join("")||"<p class='apf-muted'>No notifications yet.</p>";
     paymentBox.after(noticeBox);
@@ -607,7 +604,7 @@
       const {data:refunds}=await client.from("refund_requests").select("id,amount_kobo,reason,status,created_at,payment:payments(currency,provider_reference)").order("created_at",{ascending:false}).limit(50);
       $("apfRefundQueue").innerHTML=(refunds||[]).map(r=>"<article class='apf-live-card'><strong>"+money(r.amount_kobo)+" "+esc(r.payment?.currency||"NGN")+"</strong><span class='tag'>"+esc(r.status)+"</span><p>"+esc(r.reason)+"</p><small>"+new Date(r.created_at).toLocaleString()+" · "+esc(r.payment?.provider_reference||"")+"</small>"+(r.status==="pending"&&refundApprovalAccess?"<div class='apf-actions'><button data-refund-process='"+r.id+"'>Approve & submit to Paystack</button><button data-refund-reject='"+r.id+"'>Reject</button></div>":"")+"</article>").join("")||"<p class='apf-muted'>No refund requests.</p>";
       $("apfRefundQueue").querySelectorAll("[data-refund-process]").forEach(b=>b.onclick=async()=>{if(ACTIVATION_HOLD){alert("Refund execution is on hold. No money will be moved.");return;}if(!confirm("Submit this refund to Paystack? This initiates a real money movement."))return;b.disabled=true;const {data,error}=await client.functions.invoke("process-payment-refund",{body:{refund_request_id:b.dataset.refundProcess}});if(error||data?.error){alert(error?.message||data?.error);b.disabled=false;}else{alert(data.message||"Refund submitted.");openPortal("organizer");}});
-      $("apfRefundQueue").querySelectorAll("[data-refund-reject]").forEach(b=>b.onclick=async()=>{const note=prompt("Reason for rejecting this refund request:");if(note===null)return;const {error}=await client.rpc("reject_festival_refund_request",{p_refund_request_id:b.dataset.refundReject,p_note:note});if(error)alert(error.message);else{await client.functions.invoke("dispatch-festival-notifications",{body:{}});openPortal("organizer");}});
+      $("apfRefundQueue").querySelectorAll("[data-refund-reject]").forEach(b=>b.onclick=async()=>{const note=prompt("Reason for rejecting this refund request:");if(note===null)return;const {error}=await client.rpc("reject_festival_refund_request",{p_refund_request_id:b.dataset.refundReject,p_note:note});if(error)alert(error.message);else{/* email dispatch intentionally not triggered by in-app guest actions during development hold */openPortal("organizer");}});
     }else $("apfRefundQueue").textContent="Your role cannot read refund requests.";
     if(loyaltyAccess){
       const {data:redeems}=await client.from("loyalty_redemptions").select("id,points_cost,status,created_at,reward:loyalty_rewards(name)").order("created_at",{ascending:false}).limit(50);
@@ -617,7 +614,7 @@
       $("apfRewardForm")?.addEventListener("submit",async e=>{e.preventDefault();const fd=new FormData(e.currentTarget);const {error}=await client.from("loyalty_rewards").insert({name:String(fd.get("name")).trim(),points_cost:Number(fd.get("points_cost")),stock_total:fd.get("stock_total")?Number(fd.get("stock_total")):null,description:String(fd.get("description")||"").trim()||null,is_active:fd.get("is_active")==="on"});message($("apfRewardAdminMessage"),error?.message||"Reward saved.",!!error);if(!error)e.currentTarget.reset();});
     }else $("apfRedemptionQueue").textContent="Your role cannot manage rewards.";
     $("apfRewardForm")?.closest("section")?.querySelector("form")?.classList.toggle("apf-hidden",!loyaltyAccess);
-    $("apfDispatchNotifications")?.addEventListener("click",async()=>{if(ACTIVATION_HOLD){message($("apfDispatchResult"),"Outbound email delivery is paused during development.");return;}const b=$("apfDispatchNotifications");b.disabled=true;const {data,error}=await client.functions.invoke("dispatch-festival-notifications",{body:{}});message($("apfDispatchResult"),error?.message||JSON.stringify(data),!!error);b.disabled=false;});
+    $("apfDispatchNotifications")?.addEventListener("click",async()=>{if(ACTIVATION_HOLD){message($("apfDispatchResult"),"Outbound email delivery is paused during development.");return;}const b=$("apfDispatchNotifications");b.disabled=true;const {data,error}=/* email dispatch intentionally not triggered by in-app guest actions during development hold */message($("apfDispatchResult"),error?.message||JSON.stringify(data),!!error);b.disabled=false;});
     if(!notificationAccess)$("apfDispatchNotifications").disabled=true;
   }
   async function updateMedia(id,status){const {error}=await client.from("vendor_media").update({moderation_status:status}).eq("id",id);if(error)alert(error.message);else openPortal("organizer");}
