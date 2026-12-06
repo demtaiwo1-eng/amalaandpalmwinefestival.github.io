@@ -34,6 +34,8 @@ try:
     driver.execute_script("arguments[0].open = true", nav_dropdown)
     assert driver.find_element(By.CSS_SELECTOR, ".nav-dropdown-menu a[href='#news']").is_displayed()
     assert len(driver.find_elements(By.CSS_SELECTOR, ".cuisine-grid .cuisine-card")) >= 6
+    portal_dropdown = driver.find_element(By.CSS_SELECTOR, ".portal-dropdown")
+    driver.execute_script("arguments[0].open = true", portal_dropdown)
     driver.execute_script("arguments[0].open = false; arguments[1].open = false; arguments[2].open = false", nav_dropdown, cuisine_dropdown, portal_dropdown)
     audio = driver.find_element(By.ID, "festivalAudio")
     assert driver.execute_script("return arguments[0].loop", audio)
@@ -44,8 +46,6 @@ try:
         print("Browser console:", driver.get_log("browser"))
         raise AssertionError("Festival app.js did not initialize")
 
-    portal_dropdown = driver.find_element(By.CSS_SELECTOR, ".portal-dropdown")
-    driver.execute_script("arguments[0].open = true", portal_dropdown)
     vendor_portal_button = driver.find_element(By.CSS_SELECTOR, "button[onclick*=vendor]")
     driver.execute_script("arguments[0].scrollIntoView({block: 'center'}); arguments[0].click();", vendor_portal_button)
     vendor_category = wait.until(EC.presence_of_element_located((By.CSS_SELECTOR, "#vendorForm select")))
