@@ -288,7 +288,7 @@
     const {data:media}=vendorIds.length?await client.from("vendor_media").select("id,vendor_id,media_type,storage_path,source_url,permalink,thumbnail_url,caption").in("vendor_id",vendorIds).eq("moderation_status","approved"):{data:[]};
     const productMap=new Map();(products||[]).forEach(p=>{const arr=productMap.get(p.vendor_id)||[];arr.push(p);productMap.set(p.vendor_id,arr);});
     const mediaMap=new Map();for(const item of (media||[])){let src=item.thumbnail_url||item.source_url||"";if(item.storage_path){const {data:signed}=await client.storage.from("festival-vendor-media").createSignedUrl(item.storage_path,1800);src=signed?.signedUrl||src;}const arr=mediaMap.get(item.vendor_id)||[];arr.push({...item,display_url:src});mediaMap.set(item.vendor_id,arr);}
-    vendorDirectory.innerHTML=(vendors||[]).map(v=>`<article class="apf-live-card"><span class="tag">${esc(v.category)}</span><h3>${esc(v.business_name)}</h3><p class="apf-muted">${esc(v.description||"Festival vendor")}</p><div class="apf-live-grid">${(mediaMap.get(v.id)||[]).map(m=>`${m.display_url?`<a href="${esc(m.permalink||m.source_url||m.display_url)}" target="_blank" rel="noopener"><img src="${esc(m.display_url)}" alt="${esc(v.business_name)} festival media" style="width:100%;max-height:140px;object-fit:cover;border-radius:10px"></a>`:""}`).join("")}</div><div>${(productMap.get(v.id)||[]).map(p=>`<div class="apf-actions"><strong>${esc(p.name)}</strong><span>${money(p.price_kobo)}</span><button data-product-interest="${p.id}" data-vendor-id="${v.id}">Interested</button></div>`).join("")}</div><button class="btn outline" data-vendor-interest="${v.id}">I'm interested in this shop</button></article>`).join("")||'<div class="apf-live-card"><p class="apf-muted">Approved vendor shops will be listed here as applications are accepted.</p></div>';
+    vendorDirectory.innerHTML=(vendors||[]).map(v=>`<article class="apf-live-card"><span class="tag">${esc(v.category)}</span><h3>${esc(v.business_name)}</h3><p class="apf-muted">${esc(v.description||"Festival vendor")}</p><div class="apf-live-grid">${(mediaMap.get(v.id)||[]).map(m=>`${m.display_url?`<a href="${esc(m.permalink||m.source_url||m.display_url)}" target="_blank" rel="noopener"><img src="${esc(m.display_url)}" alt="${esc(v.business_name)} festival media" style="width:100%;max-height:140px;object-fit:cover;border-radius:10px"></a>`:""}`).join("")}</div><div>${(productMap.get(v.id)||[]).map(p=>`<div class="apf-actions"><strong>${esc(p.name)}</strong><span>${money(p.price_kobo)}</span><button data-product-interest="${p.id}" data-vendor-id="${v.id}">Interested</button><button data-buy-product="${p.id}" data-vendor-id="${v.id}">Buy now</button></div>`).join("")}</div><button class="btn outline" data-vendor-interest="${v.id}">I'm interested in this shop</button></article>`).join("")||'<div class="apf-live-card"><p class="apf-muted">Approved vendor shops will be listed here as applications are accepted.</p></div>';
     const recordInterest=async(btn,vendorId,productId=null)=>{
       if(!currentUser){openAuth("signup");return;}btn.disabled=true;
       try{const event=await getPublishedEvent();const query=client.from("vendor_interests").select("id").eq("vendor_id",vendorId).eq("user_id",currentUser.id).eq("interest_type",productId?"product":"shop");if(productId)query.eq("product_id",productId);const {data:prior}=await query.limit(1);if(!prior?.length){const {error:insertError}=await client.from("vendor_interests").insert({vendor_id:vendorId,user_id:currentUser.id,event_id:event?.id??null,interest_type:productId?"product":"shop",product_id:productId});if(insertError)throw insertError;}btn.textContent="Interest registered";
@@ -296,6 +296,16 @@
     };
     vendorDirectory.querySelectorAll("[data-vendor-interest]").forEach(btn=>btn.addEventListener("click",()=>recordInterest(btn,btn.dataset.vendorInterest)));
     vendorDirectory.querySelectorAll("[data-product-interest]").forEach(btn=>btn.addEventListener("click",()=>recordInterest(btn,btn.dataset.vendorId,btn.dataset.productInterest)));
+    vendorDirectory.querySelectorAll("[data-buy-product]").forEach(btn=>btn.addEventListener("click",async()=>{
+      if(!currentUser){openAuth("signin");return;}
+      btn.disabled=true;
+      try{
+        const {data,error}=await client.functions.invoke("create-vendor-product-checkout",{body:{vendor_id:btn.dataset.vendorId,items:[{product_id:btn.dataset.buyProduct,quantity:1}]}});
+        if(error)throw error;
+        if(!data?.authorization_url)throw new Error(data?.error||"Checkout could not be started.");
+        location.assign(data.authorization_url);
+      }catch(err){alert(err.message||"Could not start product checkout.");btn.disabled=false;}
+    }));
   }
   loadVendorDirectory();
 
