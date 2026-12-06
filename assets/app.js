@@ -237,7 +237,7 @@
   async function guestPortal(){
     if(!currentUser){openAuth("signup");return;}
     const panel=$("portalContent");
-    const {data:tickets,error}=await client.from("tickets").select("id,ticket_number,status,created_at").eq("user_id",currentUser.id).order("created_at",{ascending:false});
+    const {data:tickets,error}=await client.from("tickets").select("id,ticket_number,status,event_id,created_at").eq("user_id",currentUser.id).order("created_at",{ascending:false});
     if(error)throw error;
     const {data:shopOrders, error:shopOrderError}=await client.from("vendor_orders").select("id,status,total_kobo,fulfillment_status,delivery_notes,created_at").eq("customer_user_id",currentUser.id).order("created_at",{ascending:false}).limit(30);
     if(shopOrderError)throw shopOrderError;
@@ -295,6 +295,30 @@
     referralBox.className="apf-live-card";
     referralBox.innerHTML="<h3>Invite friends and earn rewards</h3><p class='apf-muted'>Your referral code: <strong>"+esc(referralCode.data?.code||"Preparing…")+"</strong></p><p class='apf-muted'>When a friend registers with your code and completes a qualifying first purchase, both accounts receive 100 bonus points.</p>"+(ledger.data||[]).map(x=>"<div class='apf-actions'><strong>"+esc(x.points_delta)+" points</strong><span>"+esc(x.reason)+"</span></div>").join("")+"<form id='apfClaimReferralForm' class='form-grid'><div class='field'><label>Apply a friend's code</label><input name='code' placeholder='APF-XXXXXXXX' maxlength='12' "+(claimedReferral.data?"disabled":"")+" required></div><div class='field'><label>&nbsp;</label><button class='btn outline' "+(claimedReferral.data?"disabled":"")+">Apply code</button></div><p id='apfReferralMessage' class='apf-message'></p></form>";
     $("apfEventPlanner")?.after(referralBox);
+    const [stamps,rewards,redemptions,notifications,payments]=await Promise.all([
+      client.from("food_passport_stamps").select("id,event_id,stamp_name,created_at").eq("user_id",currentUser.id).order("created_at",{ascending:false}),
+      client.from("loyalty_rewards").select("id,name,description,points_cost").eq("is_active",true).order("points_cost"),
+      client.from("loyalty_redemptions").select("id,points_cost,status,reward:loyalty_rewards(name)").eq("user_id",currentUser.id).order("created_at",{ascending:false}),
+      client.from("festival_notifications").select("id,title,body,read_at,created_at").eq("user_id",currentUser.id).order("created_at",{ascending:false}).limit(15),
+      client.from("payments").select("id,amount_kobo,currency,status,provider,created_at").eq("user_id",currentUser.id).order("created_at",{ascending:false}).limit(15)
+    ]);
+    const passport=document.createElement("section");passport.className="apf-live-card";
+    passport.innerHTML="<h3>Your Digital Food Passport</h3><p class='apf-muted'>Collect your entry stamp and one stamp from each participating vendor.</p><strong>"+(stamps.data||[]).length+" stamps collected</strong>"+(stamps.data||[]).map(x=>"<div class='apf-actions'>"+esc(x.stamp_name)+" · "+new Date(x.created_at).toLocaleDateString()+"</div>").join("")+"<div>"+[...new Set(list.map(t=>t.event_id))].map(id=>"<button type='button' data-passport-event='"+id+"'>Show vendor stamp QR</button><div id='passport-"+id+"'></div>").join("")+"</div>";
+    $("apfLoyaltyWallet")?.after(passport);
+    passport.querySelectorAll("[data-passport-event]").forEach(b=>b.onclick=async()=>{const {data,error}=await client.functions.invoke("food-passport-qr",{body:{event_id:b.dataset.passportEvent}});if(error||!data?.passport_token){alert(error?.message||data?.error||"Could not create QR");return;}const el=$("passport-"+b.dataset.passportEvent);el.innerHTML="<div class='apf-ticket-qr'></div><small>QR expires in five minutes.</small>";if(window.QRCode)new QRCode(el.querySelector("div"),{text:data.passport_token,width:180,height:180});});
+    const rewardBox=document.createElement("section");rewardBox.className="apf-live-card";
+    rewardBox.innerHTML="<h3>Redeem reward points</h3>"+(rewards.data||[]).map(r=>"<div class='apf-actions'><strong>"+esc(r.name)+" · "+Number(r.points_cost).toLocaleString()+" points</strong><span>"+esc(r.description||"")+"</span><button data-reward='"+r.id+"'>Redeem</button></div>").join("")+"<h4>My redemptions</h4>"+(redemptions.data||[]).map(r=>"<div class='apf-actions'>"+esc(r.reward?.name||"Reward")+" · "+esc(r.status)+"</div>").join("");
+    passport.after(rewardBox);
+    rewardBox.querySelectorAll("[data-reward]").forEach(b=>b.onclick=async()=>{if(!confirm("Redeem this reward?"))return;const {error}=await client.rpc("redeem_festival_reward",{p_reward_id:b.dataset.reward});if(error)alert(error.message);else window.openPortal("guest");});
+    const paymentBox=document.createElement("section");paymentBox.className="apf-live-card";
+    paymentBox.innerHTML="<h3>Payments and refunds</h3>"+(payments.data||[]).map(p=>"<div class='apf-live-card'><strong>"+money(p.amount_kobo)+" "+esc(p.currency)+" · "+esc(p.status)+"</strong>"+(p.status==="succeeded"?"<form data-refund='"+p.id+"'><label>Refund amount (NGN)<input name='amount' type='number' min='1' step='.01' max='"+(p.amount_kobo/100)+"' required></label><label>Reason<textarea name='reason' minlength='8' maxlength='1500' required></textarea></label><button class='btn outline'>Request refund</button></form>":"")+"</div>").join("")||"<p class='apf-muted'>No payment records yet.</p>";
+    rewardBox.after(paymentBox);
+    paymentBox.querySelectorAll("[data-refund]").forEach(form=>form.onsubmit=async e=>{e.preventDefault();const fd=new FormData(form);const {error}=await client.rpc("request_festival_refund",{p_payment_id:form.dataset.refund,p_amount_kobo:Math.round(Number(fd.get("amount"))*100),p_reason:String(fd.get("reason")).trim()});if(error)alert(error.message);else{alert("Refund request submitted.");window.openPortal("guest");}});
+    const noticeBox=document.createElement("section");noticeBox.className="apf-live-card";
+    noticeBox.innerHTML="<h3>Notifications</h3>"+(notifications.data||[]).map(n=>"<div class='apf-actions'><span><strong>"+esc(n.title)+"</strong><br>"+esc(n.body)+"</span>"+(!n.read_at?"<button data-notice='"+n.id+"'>Mark read</button>":"")+"</div>").join("")||"<p class='apf-muted'>No notifications yet.</p>";
+    paymentBox.after(noticeBox);
+    noticeBox.querySelectorAll("[data-notice]").forEach(b=>b.onclick=async()=>{const {error}=await client.from("festival_notifications").update({read_at:new Date().toISOString()}).eq("id",b.dataset.notice);if(error)alert(error.message);else window.openPortal("guest");});
+
     $("apfClaimReferralForm")?.addEventListener("submit",async e=>{
       e.preventDefault();const form=e.currentTarget,button=form.querySelector("button");button.disabled=true;
       const code=String(new FormData(form).get("code")||"").trim().toUpperCase();
