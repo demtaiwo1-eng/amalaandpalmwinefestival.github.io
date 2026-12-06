@@ -204,3 +204,12 @@
 .marketplace-category-strip span{max-width:100%;white-space:normal}
 
 @media(max-width:560px){.nav .apf-auth-button{display:none!important}}
+
+/* Festival administration extensions */
+.apf-permission-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:10px;padding:12px;border:1px solid var(--line,#e7d8c5);border-radius:12px}
+.apf-permission-grid label{display:flex;align-items:center;gap:8px;font-size:.92rem}
+.apf-permission-grid input{width:auto!important;accent-color:var(--wine,#6b2419)}
+#apfTeamManagement .apf-actions,#apfCentralPromotions .apf-actions{align-items:center;flex-wrap:wrap}
+#apfTeamManagement h4,#apfCentralPromotions h4{margin-top:22px}
+#apfTeamInviteLink{overflow-wrap:anywhere;margin-top:10px}
+#apfTeamInviteLink button{margin-left:8px}
