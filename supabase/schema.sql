@@ -823,7 +823,7 @@ create table public.festival_stories (
   story_body text not null check (char_length(story_body) between 30 and 6000),
   subject text not null check (char_length(subject) between 2 and 120),
   category text not null default 'highlight' check (category in ('news','food','people','culture','music','vendor','highlight')),
-  instagram_permalink text not null check (instagram_permalink ~* '^https?://(www\\.)?instagram\\.com/'),
+  instagram_permalink text not null check (instagram_permalink ~* '^https?://(www\.)?instagram\.com/'),
   instagram_handle text,
   cover_image_url text,
   image_rights_confirmed boolean not null default false,
@@ -848,7 +848,7 @@ create policy "organizers manage festival stories" on public.festival_stories
 create table public.instagram_creative_reviews (
   id uuid primary key default gen_random_uuid(),
   story_id uuid references public.festival_stories(id) on delete set null,
-  source_permalink text not null check (source_permalink ~* '^https?://(www\\.)?instagram\\.com/'),
+  source_permalink text not null check (source_permalink ~* '^https?://(www\.)?instagram\.com/'),
   subject text not null check (char_length(subject) between 2 and 120),
   visual_analysis text not null check (char_length(visual_analysis) between 20 and 3000),
   marketing_angle text not null check (char_length(marketing_angle) between 20 and 2000),
