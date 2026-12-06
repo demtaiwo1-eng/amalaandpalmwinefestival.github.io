@@ -6,7 +6,7 @@
   const escapeHtml = value => String(value ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
   const money = kobo => new Intl.NumberFormat("en-NG",{style:"currency",currency:"NGN",maximumFractionDigits:0}).format(Number(kobo || 0)/100);
   const prospects = {
-    urbancuisine:"UrbanCuisine Ltd",nivep:"Nivep Catering Services",olaiya:"Olaiya Foods & Catering",palmwine:"Palm Wine Social"
+    urbancuisine:"UrbanCuisine Ltd",nivep:"Nivep Catering Services",olaiya:"Olaiya Foods & Catering",palmwine:"Palm Wine Social",showlay:"Showlay Chops",pepperroni:"Pepper Roni Small Chops"
   };
   function readPlan(){try{return JSON.parse(localStorage.getItem("apf-food-plan")||"[]");}catch{return [];}}
   function writePlan(items){localStorage.setItem("apf-food-plan",JSON.stringify(items));renderPlan();}
