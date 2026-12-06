@@ -22,11 +22,18 @@ Directly maintained festival web application in `demtaiwo1-eng/amalaandpalmwinef
 - Instagram professional-account connection through Meta's Page-linked Instagram Graph API, encrypted token storage and an Instagram-only media picker. Facebook is used only as the OAuth/API bridge; Facebook posts are not imported or published.
 - Chromium/Selenium smoke-test workflow and GitHub Pages deployment workflow.
 
-## Current production activation status
+## Current activation status — intentionally on hold
 
-The application code is committed, but live accounts, persistent data, payments and social connections are **not active until a dedicated Supabase project is selected, the SQL schema is applied, the Edge Functions are deployed, and the required provider secrets are configured**. The public browser config in `config.js` is intentionally blank. No secret keys belong in that file.
+The public site and dedicated festival Supabase project are connected for continued development. **The owner has instructed that festival activation remains on hold.** Do not enable checkout, refund execution, or outbound email delivery during this development period.
 
-Paystack is the initial ticket-payment adapter and expects NGN amounts in kobo. Use test credentials and test transactions before switching to live mode. The 10% promotion is created and activated by the organizer; a guest must have a saved interest record for that event to redeem it.
+Backend Edge Functions enforce this hold independently of the browser:
+- Set `FESTIVAL_CHECKOUTS_ENABLED=true` only when the owner explicitly authorizes ticket, vendor-enrolment and marketplace checkout activation.
+- Set `FESTIVAL_REFUNDS_ENABLED=true` only when the owner explicitly authorizes real Paystack refund submission.
+- Set `FESTIVAL_EMAIL_DELIVERY_ENABLED=true` only when the owner explicitly authorizes outbound Brevo email delivery.
+- These flags are absent / disabled by default. An unset flag keeps the corresponding operation blocked with HTTP 423.
+- The browser also has a development hold in `assets/app.js`; do not remove it or enable external actions without explicit owner approval.
+
+Guest, vendor and organizer portal development, Food Passport records, reward catalogue management, refund-request records, and in-app notifications can continue. No live payment, refund, social connection, or email-delivery test is authorized by the hold instruction. The Paystack webhook may continue verifying previously initiated transactions; no new checkout can be created while checkout activation remains off.
 
 ## Supabase setup
 
@@ -54,6 +61,7 @@ Paystack is the initial ticket-payment adapter and expects NGN amounts in kobo. 
 
 - `config.js` contains only the Supabase URL and public publishable key.
 - Edge Function secrets include `SUPABASE_SERVICE_ROLE_KEY`, `PAYSTACK_SECRET_KEY`, `QR_SIGNING_SECRET`, `META_APP_SECRET`, and `SOCIAL_TOKEN_ENCRYPTION_KEY`.
+- External activation flags are `FESTIVAL_CHECKOUTS_ENABLED`, `FESTIVAL_REFUNDS_ENABLED`, and `FESTIVAL_EMAIL_DELIVERY_ENABLED`; leave them unset while activation is on hold.
 - Never commit `.env`, service-role keys, Paystack secret keys, Meta app secrets or QR signing secrets.
 - `SOCIAL_TOKEN_ENCRYPTION_KEY` must be base64-encoded 32 random bytes.
 - `QR_SIGNING_SECRET` must be a long random secret.
