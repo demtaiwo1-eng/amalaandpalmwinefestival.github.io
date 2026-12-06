@@ -99,6 +99,9 @@ try:
     driver.set_window_size(390, 844)
     time.sleep(0.5)
     overflow = driver.execute_script("return document.documentElement.scrollWidth > window.innerWidth + 2")
+    if overflow:
+        offenders = driver.execute_script("return [...document.querySelectorAll('body *')].map(e => ({tag:e.tagName, id:e.id, cls:String(e.className).slice(0,90), left:Math.round(e.getBoundingClientRect().left), right:Math.round(e.getBoundingClientRect().right), width:Math.round(e.getBoundingClientRect().width), scroll:e.scrollWidth})).filter(e => e.right > window.innerWidth + 1 || e.left < -1).slice(0,35)")
+        print("Mobile overflow offenders:", offenders)
     assert not overflow, "Mobile layout has horizontal overflow"
 
     print("PASS: official Instagram embeds, editorial news surface, dropdown navigation, Wale Waves repeat player, portals, account modal and mobile layout")
