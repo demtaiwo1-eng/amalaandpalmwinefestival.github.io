@@ -11,7 +11,7 @@ Directly maintained festival web application in `demtaiwo1-eng/amalaandpalmwinef
 - Supabase Auth integration in the browser (email/password; profiles are created as guests).
 - Guest interest registration and vendor/product interest tracking.
 - Vendor applications, product catalogue, direct Paystack product checkout and media uploads to a private Storage bucket.
-- Vendor product orders are priced and created server-side; verified webhook payments move orders to paid status.
+- Vendor product orders are priced and created server-side; verified webhook payments move orders to paid status, and vendors can update fulfilment progress for their own paid orders.
 - Configurable vendor participation packages with advance-payment discounts, reserved spaces and Paystack checkout.
 - Vendor analytics based on explicit customer interest and verified vendor orders.
 - Organizer event, ticket category, 10% interest promotion and stage-programme controls.
@@ -73,7 +73,7 @@ Expected GitHub Pages project URL: `https://demtaiwo1-eng.github.io/amalaandpalm
 - Select and provision the dedicated Supabase project, apply and validate schema, configure secrets and deploy Edge Functions.
 - Confirm the organizer's ticket categories, ticket prices, capacity, event date/venue and the final 10% promotion rules.
 - Confirm the organizer's vendor participation/booth fee schedule and advance-payment discount deadlines.
-- Complete vendor fulfilment workflow (dispatch/collection status, customer delivery updates), email/SMS notifications, refunds and reconciliation.
+- Add customer-side order history and automated email/SMS delivery updates, then complete refunds and reconciliation.
 - Add social content publishing only after required Meta app review and permissions.
 - Run live browser tests and payment/QR end-to-end tests against the connected production backend.
 - Add official festival artwork, the approved theme song and final Instagram-derived brand refinements.
