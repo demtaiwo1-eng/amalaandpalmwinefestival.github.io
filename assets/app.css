@@ -316,3 +316,10 @@ body.marketplace-open{overflow:hidden;}
 .marketplace-close{white-space:nowrap;}
 #vendors.marketplace-overlay>.marketplace-toolbar,#vendors.marketplace-overlay>.marketplace-subhead,#vendors.marketplace-overlay>.vendor-showcase-grid,#vendors.marketplace-overlay>.food-plan-panel,#vendors.marketplace-overlay>.marketplace-category-strip,#vendors.marketplace-overlay>.marketplace-sources{max-width:1440px;margin-left:auto;margin-right:auto;}
 @media(max-width:680px){#vendors.marketplace-overlay{padding:18px 14px 30px}.marketplace-overlay-top{display:grid;gap:14px}.marketplace-overlay-actions{justify-content:flex-start}.marketplace-overlay-actions .btn{flex:1;text-align:center}}
+
+
+/* Accessible stop control for the floating festival soundtrack player. */
+.music-player-main>.music-stop{width:34px;height:34px;flex:0 0 34px;border:1px solid var(--line);border-radius:50%;background:#fff4e5;color:var(--wine);font-size:13px;font-weight:900;display:grid;place-items:center;cursor:pointer}
+.music-player-main>.music-stop:hover{background:#f5dfc2}
+.music-player-main>button:focus-visible{outline:3px solid var(--orange);outline-offset:3px}
+@media(max-width:420px){.music-player{right:10px;bottom:10px;width:calc(100vw - 20px)}.music-player-main{gap:7px}.music-player-main>.music-stop{width:32px;height:32px;flex-basis:32px}}
