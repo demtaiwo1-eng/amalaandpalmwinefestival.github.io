@@ -163,6 +163,21 @@
     }
   },true);
 
+  async function performerWalletPortal(){
+    if(!currentUser){openAuth("signin");return;}
+    const panel=$("portalContent");
+    const {data:acts,error}=await client.from("performer_applications").select("id,act_name,status").eq("user_id",currentUser.id);
+    if(error)throw error;
+    if(!acts?.length){panel.insertAdjacentHTML("beforeend","<section class='apf-live-card'><h3>Performer wallet</h3><p class='apf-muted'>No performer application is linked to this account yet.</p></section>");return;}
+    const ids=acts.map(a=>a.id);
+    const [balances,tips]=await Promise.all([
+      client.from("festival_wallet_artist_balances").select("performer_application_id,balance_kobo,updated_at").in("performer_application_id",ids),
+      client.from("festival_wallet_artist_tips").select("performer_application_id,amount_kobo,message,reference,created_at").in("performer_application_id",ids).order("created_at",{ascending:false}).limit(50)
+    ]);
+    const box=document.createElement("section");box.className="apf-live-card";
+    box.innerHTML="<span class='tag'>Performer wallet</span><h3>Tips received</h3><p class='apf-muted'>Every guest tip is deducted from the guest's festival wallet and credited to your performer balance in the same transaction. These are festival settlement credits, not an automatic bank payout.</p>"+acts.map(a=>{const b=(balances.data||[]).find(x=>x.performer_application_id===a.id);const rows=(tips.data||[]).filter(t=>t.performer_application_id===a.id);return "<article class='apf-live-card'><strong>"+esc(a.act_name)+" · "+esc(a.status)+"</strong><div class='apf-wallet-balance'><span>Tips credited</span><strong>"+money(b?.balance_kobo||0)+"</strong></div>"+(rows.map(t=>"<div class='apf-actions'><strong>"+money(t.amount_kobo)+"</strong><span>"+new Date(t.created_at).toLocaleString()+"</span><small>"+esc(t.message||"No message")+" · "+esc(t.reference)+"</small></div>").join("")||"<p class='apf-muted'>No tips received yet.</p>")+"</article>";}).join("");
+    panel.append(box);
+  }
   async function vendorPortal(){
     if(!currentUser){openAuth("signup");return;}
     const panel=$("portalContent");
@@ -826,6 +841,7 @@
       try{
         if(role==="guest")await guestPortal();
         if(role==="vendor")await vendorPortal();
+        if(role==="performer")await performerWalletPortal();
         if(role==="organizer")await organizerPortal();
       }catch(err){const p=$("portalContent");if(p)p.innerHTML+='<p class="apf-message">'+esc(err.message)+'</p>';}
     },50);};
