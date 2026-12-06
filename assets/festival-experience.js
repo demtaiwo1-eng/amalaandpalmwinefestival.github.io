@@ -18,7 +18,8 @@
     const expand = $("musicExpand");
     if (!audio || !play || !label) return;
     audio.loop = true;
-    const savedVolume = Number(localStorage.getItem("apf-music-volume"));
+    let savedVolume = NaN;
+    try { savedVolume = Number(localStorage.getItem("apf-music-volume")); } catch { /* Storage is optional. */ }
     audio.volume = Number.isFinite(savedVolume) && savedVolume >= 0 && savedVolume <= 1 ? savedVolume : 0.35;
     const volume = $("musicVolume");
     if (volume) volume.value = String(audio.volume);
@@ -48,7 +49,7 @@
     if (seek) seek.addEventListener("input", () => { audio.currentTime = Number(seek.value); });
     if (volume) volume.addEventListener("input", () => {
       audio.volume = Number(volume.value);
-      localStorage.setItem("apf-music-volume", String(audio.volume));
+      try { localStorage.setItem("apf-music-volume", String(audio.volume)); } catch { /* Storage is optional. */ }
     });
     if (expand && extra) expand.addEventListener("click", () => {
       extra.hidden = !extra.hidden;
