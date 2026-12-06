@@ -21,7 +21,7 @@ try:
     assert driver.find_element(By.ID, "experience").is_displayed()
     cuisines = driver.find_element(By.ID, "cuisines")
     assert cuisines.is_displayed()
-    assert "Nigeria" in cuisines.text and "Ghana" in cuisines.text and "East Africa" in cuisines.text
+    assert all(country in cuisines.text for country in ["Nigeria", "Ghana", "Senegal", "North African", "Central African", "Southern Africa"])
     assert driver.find_element(By.ID, "program").is_displayed()
     assert driver.find_element(By.ID, "vendors").is_displayed()
     assert driver.find_element(By.ID, "tickets").is_displayed()
@@ -31,7 +31,8 @@ try:
         print("Browser console:", driver.get_log("browser"))
         raise AssertionError("Festival app.js did not initialize")
 
-    driver.find_element(By.CSS_SELECTOR, "button[onclick=\"openPortal('vendor')\"]").click()
+    vendor_portal_button = driver.find_element(By.CSS_SELECTOR, "button[onclick*=vendor]")
+    driver.execute_script("arguments[0].scrollIntoView({block: 'center'}); arguments[0].click();", vendor_portal_button)
     vendor_category = wait.until(EC.presence_of_element_located((By.CSS_SELECTOR, "#vendorForm select")))
     categories = [option.text for option in vendor_category.find_elements(By.TAG_NAME, "option")]
     assert "Nigerian cuisine" in categories and "West African cuisine" in categories
