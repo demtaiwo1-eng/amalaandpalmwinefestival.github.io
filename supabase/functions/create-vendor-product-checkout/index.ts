@@ -11,6 +11,7 @@ const json = (body: unknown, status = 200) =>
 Deno.serve(async (req: Request) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
   if (req.method !== "POST") return json({ error: "method_not_allowed" }, 405);
+  if (Deno.env.get("FESTIVAL_CHECKOUTS_ENABLED") !== "true") return json({ error: "festival_activation_on_hold" }, 423);
   try {
     const authHeader = req.headers.get("Authorization");
     if (!authHeader?.startsWith("Bearer ")) return json({ error: "sign_in_required" }, 401);
