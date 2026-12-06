@@ -28,6 +28,7 @@ Deno.serve(async(req:Request)=>{
   const stampName=vendor?.business_name||"Festival experience";
   const {data:stamp,error:insertError}=await admin.from("food_passport_stamps").insert({user_id:payload.u,event_id:payload.e,stamp_key:stampKey,stamp_name:stampName,vendor_id:vendor?.id||null,source:"vendor_scan",issued_by:user.id}).select("id,stamp_name,created_at").single();
   if(insertError){if(insertError.code==="23505")return Response.json({error:"stamp_already_collected",stamp_name:stampName},{status:409,headers:cors});return Response.json({error:"stamp_save_failed"},{status:500,headers:cors});}
+  await fetch(`${url}/functions/v1/dispatch-festival-notifications`,{method:"POST",headers:{Authorization:`Bearer ${service}`,apikey:service}});
   return Response.json({success:true,stamp},{headers:cors});
  }catch{return Response.json({error:"passport_scan_failed"},{status:400,headers:cors});}
 });
