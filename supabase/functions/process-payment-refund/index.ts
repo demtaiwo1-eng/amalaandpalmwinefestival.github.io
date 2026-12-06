@@ -1,9 +1,12 @@
 import { createClient } from "npm:@supabase/supabase-js@2";
+
+// Hard development lock: do not remove until the owner explicitly authorizes activation.
+const ACTIVATION_HOLD = true;
 const cors={"Access-Control-Allow-Origin":Deno.env.get("APP_ORIGIN")??"*","Access-Control-Allow-Headers":"authorization, apikey, content-type","Access-Control-Allow-Methods":"POST, OPTIONS"};
 const json=(v:unknown,s=200)=>Response.json(v,{status:s,headers:cors});
 Deno.serve(async(req:Request)=>{
  if(req.method==="OPTIONS")return new Response("ok",{headers:cors});if(req.method!=="POST")return json({error:"method_not_allowed"},405);
- if(Deno.env.get("FESTIVAL_REFUNDS_ENABLED")!=="true")return json({error:"refund_processing_on_hold"},423);
+ if(ACTIVATION_HOLD || Deno.env.get("FESTIVAL_REFUNDS_ENABLED")!=="true")return json({error:"refund_processing_on_hold"},423);
  try{
   const auth=req.headers.get("Authorization");if(!auth?.startsWith("Bearer "))return json({error:"finance_sign_in_required"},401);
   const url=Deno.env.get("SUPABASE_URL")!,anon=Deno.env.get("SUPABASE_ANON_KEY")!,service=Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!,secret=Deno.env.get("PAYSTACK_SECRET_KEY");
