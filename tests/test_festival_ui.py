@@ -71,6 +71,23 @@ try:
     # Marketing source and social import must remain Instagram-only.
     app_source = Path("assets/app.js").read_text(encoding="utf-8")
     oauth_callback = Path("supabase/functions/social-oauth-callback/index.ts").read_text(encoding="utf-8")
+    # Feature-contract checks for the guest → vendor → finance workflow.
+    assert 'food-passport-qr' in app_source and 'scan-food-passport' in app_source
+    assert 'redeem_festival_reward' in app_source and 'request_festival_refund' in app_source
+    assert 'process-payment-refund' in app_source and 'dispatch-festival-notifications' in app_source
+    assert 'apfStartPassportCamera' in app_source
+    assert Path("supabase/migrations/202612071800_food_passport_rewards_refunds_notifications.sql").exists()
+    assert Path("supabase/migrations/202612071801_notification_and_refund_permission_hardening.sql").exists()
+    assert Path("supabase/migrations/202612071802_food_passport_stamp_notifications.sql").exists()
+    assert Path("supabase/functions/food-passport-qr/index.ts").exists()
+    assert Path("supabase/functions/scan-food-passport/index.ts").exists()
+    assert Path("supabase/functions/process-payment-refund/index.ts").exists()
+    assert Path("supabase/functions/dispatch-festival-notifications/index.ts").exists()
+    refund_source = Path("supabase/functions/process-payment-refund/index.ts").read_text(encoding="utf-8")
+    webhook_source = Path("supabase/functions/paystack-webhook/index.ts").read_text(encoding="utf-8")
+    assert 'finance.refund' in refund_source
+    assert 'refund.processed' in webhook_source and 'refund.failed' in webhook_source
+    assert 'passport_stamp_awarded:true' in Path("supabase/functions/scan-ticket/index.ts").read_text(encoding="utf-8")
     assert "Connect Instagram</button>" in app_source
     assert "Connect Instagram / Facebook" not in app_source
     assert '.eq("provider","instagram")' in app_source
