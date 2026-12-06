@@ -1,0 +1,59 @@
+# Festival administration and production setup
+
+The public site and the dedicated Supabase project are connected. The festival database is isolated from the user's other applications.
+
+## Owner account activation
+
+The first Festival Owner email has not yet been supplied, so no account has been granted administrator access.
+
+1. Create an account on the festival website using the exact email address that will own the festival.
+2. Verify that email and sign in once.
+3. In the Supabase dashboard for project `wrbnvennrmrcgxdqvyoq`, open SQL Editor.
+4. Open `supabase/BOOTSTRAP_ORGANIZER.sql` from this repository, replace `REPLACE_WITH_OWNER_EMAIL` with the verified email, and run it.
+5. Sign out and sign back in. The account will then have the Festival Owner role and full administration access.
+
+Do not put the owner email or any service-role credential in browser code. Public registration never grants staff privileges.
+
+## Team invitations
+
+The Organizer portal now supports staff invitations with a seven-day expiry. Create the invite, copy its private link, and send it directly to the intended email address. The recipient must register or sign in using that same email and open the invitation link to accept it.
+
+The current flow creates secure invitation links but does not send email automatically. Configure a trusted email provider before representing invitations as automatically emailed.
+
+Roles include administrator, vendor manager, finance officer, marketing officer, programme manager, check-in staff and auditor. Administrators have broad access; the owner role cannot be assigned from the team screen. Delegated permissions are checked by database policies.
+
+## Vendor and exhibitor workflow
+
+Applications support food and cuisine vendors, palmwine and other drinks, restaurants, caterers, small chops, bakery, juices, grills, fashion, crafts, cultural experiences, games, entertainment, equipment hire, sponsors and exhibitors.
+
+Applications remain pending until the festival team approves them. Approval unlocks a live storefront; vendors can manage menu items, prices, optional sale prices, promotions, booking enquiries and fulfilment updates.
+
+Public directory listings are prospects, not confirmed exhibitors or sponsors.
+
+## Central promotions
+
+The Organizer portal can create festival-wide, category-specific, vendor-specific and product-specific discount codes. Promotions support percentage or fixed-Naira discounts, eligible order types, date windows, minimum order values, maximum discounts and redemption limits.
+
+The checkout functions validate discount eligibility and calculate totals on the server. Vendor/category/product offers apply to vendor orders. Ticket and combined offers must be festival-wide. Redemption reservations are released if checkout initialization fails.
+
+## Announcements and operations
+
+Staff with the relevant permission can publish scheduled announcements for the public, approved vendors, festival team or everyone. Public announcements appear on the landing page during their active window.
+
+The portal also includes event and ticket setup, vendor package management, vendor approvals, performer review, programme scheduling, content moderation, ticket check-in, Instagram editorial review and audit history.
+
+## Payment and QR configuration
+
+The payment Edge Functions are deployed. Before live payments can succeed, configure the Paystack secret in Supabase Edge Function secrets:
+
+- `PAYSTACK_SECRET_KEY`
+- `APP_ORIGIN=https://demtaiwo1-eng.github.io`
+- optionally `PAYSTACK_CALLBACK_URL` to a suitable return page
+
+Configure `QR_SIGNING_SECRET` before generating or scanning ticket QR codes. Use a long random secret and keep it in Supabase secrets only.
+
+The Paystack webhook endpoint is `https://wrbnvennrmrcgxdqvyoq.supabase.co/functions/v1/paystack-webhook`. Add that endpoint in Paystack and subscribe to successful and failed charge events. The webhook independently verifies each transaction before marking orders paid.
+
+## Database migrations
+
+The dedicated project currently contains 28 public tables. Row Level Security is enabled on all 28 tables. The migrations in `supabase/migrations` are the change history for team administration, delegated RLS permissions, promotions, audit logging and announcements.
