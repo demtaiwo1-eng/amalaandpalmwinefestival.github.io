@@ -2,6 +2,7 @@ import { createClient } from "npm:@supabase/supabase-js@2";
 const cors={"Access-Control-Allow-Origin":Deno.env.get("APP_ORIGIN")??"*","Access-Control-Allow-Headers":"authorization, apikey, content-type","Access-Control-Allow-Methods":"POST, OPTIONS"};
 Deno.serve(async(req:Request)=>{
  if(req.method==="OPTIONS")return new Response("ok",{headers:cors});if(req.method!=="POST")return Response.json({error:"method_not_allowed"},{status:405,headers:cors});
+ if(Deno.env.get("FESTIVAL_EMAIL_DELIVERY_ENABLED")!=="true")return Response.json({error:"email_delivery_on_hold",sent:0,queued:true},{status:423,headers:cors});
  try{
   const auth=req.headers.get("Authorization");if(!auth?.startsWith("Bearer "))return Response.json({error:"sign_in_required"},{status:401,headers:cors});
   const url=Deno.env.get("SUPABASE_URL")!,anon=Deno.env.get("SUPABASE_ANON_KEY")!,service=Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!,brevo=Deno.env.get("BREVO_API_KEY"),sender=Deno.env.get("BREVO_SENDER_EMAIL");
