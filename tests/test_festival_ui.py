@@ -91,6 +91,8 @@ try:
     assert 'FESTIVAL_CHECKOUTS_ENABLED' in Path('supabase/functions/create-vendor-product-checkout/index.ts').read_text(encoding='utf-8')
     assert 'FESTIVAL_REFUNDS_ENABLED' in refund_source
     assert 'FESTIVAL_EMAIL_DELIVERY_ENABLED' in Path('supabase/functions/dispatch-festival-notifications/index.ts').read_text(encoding='utf-8')
+    for function_name in ['create-ticket-checkout','create-vendor-enrollment-checkout','create-vendor-product-checkout','process-payment-refund','dispatch-festival-notifications']:
+        assert 'const ACTIVATION_HOLD = true' in Path(f'supabase/functions/{function_name}/index.ts').read_text(encoding='utf-8')
     assert 'const ACTIVATION_HOLD = true' in app_source
     assert 'refund.processed' in webhook_source and 'refund.failed' in webhook_source
     assert 'passport_stamp_awarded:true' in Path("supabase/functions/scan-ticket/index.ts").read_text(encoding="utf-8")
