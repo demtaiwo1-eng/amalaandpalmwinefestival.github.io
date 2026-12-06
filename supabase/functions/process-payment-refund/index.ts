@@ -21,14 +21,16 @@ Deno.serve(async(req:Request)=>{
   const {data:payment}=await admin.from("payments").select("provider,provider_reference,amount_kobo,currency,status").eq("id",r.payment_id).maybeSingle();
   if(!payment||payment.provider!=="paystack"||payment.status!=="succeeded"||!payment.provider_reference)return json({error:"verified_paystack_payment_required"},409);
   const ref="APF-REF-"+r.id.replaceAll("-","").toUpperCase();
+  const {error:claimError}=await admin.from("refund_requests").update({status:"processing",provider_refund_reference:ref,reviewed_by:user.id,updated_at:new Date().toISOString()}).eq("id",r.id).eq("status","pending");
+  if(claimError)return json({error:"refund_request_claim_failed"},500);
   const response=await fetch("https://api.paystack.co/refund",{method:"POST",headers:{Authorization:"Bearer "+secret,"Content-Type":"application/json"},body:JSON.stringify({transaction:payment.provider_reference,amount:Number(r.amount_kobo),currency:payment.currency,reference:ref,customer_note:r.reason,merchant_note:"Amala & Palmwine Festival refund request "+r.id})});
   const body=await response.json();
   if(!response.ok||!body.status){
-    await admin.from("refund_requests").update({status:"failed",provider_payload:body,updated_at:new Date().toISOString()}).eq("id",r.id).eq("status","pending");
+    await admin.from("refund_requests").update({status:"failed",provider_payload:body,updated_at:new Date().toISOString()}).eq("id",r.id).eq("status","processing");
     return json({error:"paystack_refund_submission_failed",detail:body.message||"Provider rejected refund"},502);
   }
   const providerRef=body.data?.reference||ref;
-  const {error:updateError}=await admin.from("refund_requests").update({status:"processing",provider_refund_reference:providerRef,provider_payload:body,reviewed_by:user.id,updated_at:new Date().toISOString()}).eq("id",r.id).eq("status","pending");
+  const {error:updateError}=await admin.from("refund_requests").update({provider_refund_reference:providerRef,provider_payload:body,updated_at:new Date().toISOString()}).eq("id",r.id).eq("status","processing");
   if(updateError)return json({error:"refund_submitted_but_record_update_failed",provider_reference:providerRef},500);
   return json({success:true,status:"processing",provider_reference:providerRef,message:"Paystack accepted the refund request. Final completion will be confirmed by the Paystack refund webhook."});
  }catch{return json({error:"refund_processing_failed"},500);}
