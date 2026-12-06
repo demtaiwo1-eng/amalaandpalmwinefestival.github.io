@@ -348,6 +348,39 @@
       if(!error){centralPromoForm.reset();await loadCentralPromotions();}
     });
     loadTeamManagement();loadCentralPromotions();
+    const canManageAnnouncements=legacyOrganizer||canManageTeam||staffPermissions.includes("content.manage")||staffPermissions.includes("events.manage");
+    panel.insertAdjacentHTML("afterbegin",`
+      <div class="apf-live-card" id="apfAnnouncementManager">
+        <h3>Festival announcements & alerts</h3>
+        <p class="apf-muted">Publish event updates, important guest notices, vendor reminders and limited-time offers. Set an audience and optional display window.</p>
+        ${canManageAnnouncements?`<form id="apfAnnouncementForm" class="form-grid">
+          <div class="field"><label>Headline</label><input name="title" required maxlength="140" minlength="4" placeholder="Important festival update"></div>
+          <div class="field"><label>Announcement type</label><select name="announcement_type"><option value="info">Information</option><option value="important">Important alert</option><option value="event">Event update</option><option value="offer">Special offer</option></select></div>
+          <div class="field"><label>Audience</label><select name="audience"><option value="public">Guests & public</option><option value="vendors">Approved vendors</option><option value="team">Festival team</option><option value="all">Everyone</option></select></div>
+          <div class="field"><label>Starts</label><input name="starts_at" type="datetime-local"></div>
+          <div class="field"><label>Ends (optional)</label><input name="ends_at" type="datetime-local"></div>
+          <div class="field full"><label>Message</label><textarea name="message" required minlength="10" maxlength="1600" placeholder="Share clear, verified information with the selected audience"></textarea></div>
+          <div class="field full"><label><input type="checkbox" name="is_published" style="width:auto"> Publish now / schedule for the selected start time</label><button class="btn">Save announcement</button><p id="apfAnnouncementMessage" class="apf-message" aria-live="polite"></p></div>
+        </form>`:"<p class='apf-muted'>Your role can read announcements but cannot publish them.</p>"}
+        <div id="apfAnnouncementList">Loading announcements…</div>
+      </div>`);
+    async function loadAnnouncementAdmin(){
+      const {data,error}=await client.from("festival_announcements").select("id,title,message,announcement_type,audience,starts_at,ends_at,is_published").order("created_at",{ascending:false}).limit(30);
+      $("apfAnnouncementList").innerHTML=error?`<p class="apf-muted">${esc(error.message)}</p>`:(data||[]).map(n=>`<article class="apf-actions"><strong>${esc(n.title)}</strong><span>${esc(n.audience)} · ${n.is_published?"Published":"Draft"} · ${new Date(n.starts_at).toLocaleString()}</span>${canManageAnnouncements?`<button data-announcement-toggle="${n.id}" data-published="${n.is_published?"false":"true"}">${n.is_published?"Unpublish":"Publish"}</button>`:""}</article><p class="apf-muted">${esc(n.message)}</p>`).join("")||"<p class='apf-muted'>No announcements yet.</p>";
+      $("apfAnnouncementList").querySelectorAll("[data-announcement-toggle]").forEach(btn=>btn.addEventListener("click",async()=>{const {error}=await client.from("festival_announcements").update({is_published:btn.dataset.published==="true"}).eq("id",btn.dataset.announcementToggle);if(error)alert(error.message);else{await loadAnnouncementAdmin();loadPublicFestivalAnnouncements();}}));
+    }
+    const announcementForm=$("apfAnnouncementForm");
+    if(announcementForm)announcementForm.addEventListener("submit",async e=>{
+      e.preventDefault();const f=new FormData(announcementForm);
+      const start=f.get("starts_at")?new Date(f.get("starts_at")).toISOString():new Date().toISOString();
+      const end=f.get("ends_at")?new Date(f.get("ends_at")).toISOString():null;
+      if(end&&new Date(end)<=new Date(start)){message($("apfAnnouncementMessage"),"The end time must be after the start time.",true);return;}
+      const payload={title:String(f.get("title")).trim(),message:String(f.get("message")).trim(),announcement_type:f.get("announcement_type"),audience:f.get("audience"),starts_at:start,ends_at:end,is_published:f.get("is_published")==="on",created_by:currentUser.id};
+      const {error}=await client.from("festival_announcements").insert(payload);
+      message($("apfAnnouncementMessage"),error?.message||"Announcement saved.",!!error);
+      if(!error){announcementForm.reset();await loadAnnouncementAdmin();loadPublicFestivalAnnouncements();}
+    });
+    loadAnnouncementAdmin();
     panel.insertAdjacentHTML("beforeend",`
       <div class="apf-live-card"><h3>Instagram news & highlights studio</h3>
         <p class="apf-muted">Use Instagram posts and ads only. Record the subject and dissect the visual approach. Publish a story with a link back to Instagram. Reuse a photo only when you own it or have explicit permission.</p>
@@ -448,6 +481,17 @@
     }catch(_e){}
   }
   loadPublishedProgramme();
+  async function loadPublicFestivalAnnouncements(){
+    if(!client)return;
+    const {data,error}=await client.from("festival_announcements").select("id,title,message,announcement_type").eq("is_published",true).in("audience",["public","all"]).lte("starts_at",new Date().toISOString()).or("ends_at.is.null,ends_at.gt."+new Date().toISOString()).order("starts_at",{ascending:false}).limit(3);
+    if(error)return;
+    let strip=document.getElementById("apfPublicAnnouncements");
+    if(!data?.length){strip?.remove();return;}
+    if(!strip){strip=document.createElement("section");strip.id="apfPublicAnnouncements";strip.className="apf-announcement-strip";const main=document.querySelector("main");const hero=main?.querySelector(".hero");if(hero)hero.before(strip);else main?.prepend(strip);}
+    strip.replaceChildren();
+    data.forEach(item=>{const card=document.createElement("article");card.className="apf-announcement apf-announcement-"+item.announcement_type;const heading=document.createElement("strong");heading.textContent=item.title;const body=document.createElement("p");body.textContent=item.message;card.append(heading,body);strip.append(card);});
+  }
+  loadPublicFestivalAnnouncements();
 
   // Approved vendor directory and explicit customer-interest signals.
   const vendorDirectory=document.createElement("div");vendorDirectory.id="liveVendorDirectory";vendorDirectory.className="apf-live-grid";
