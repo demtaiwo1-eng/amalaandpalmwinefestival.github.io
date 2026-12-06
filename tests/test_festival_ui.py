@@ -117,6 +117,16 @@ try:
     assert 'function guestPortal' in app_source and 'function vendorPortal' in app_source and 'function organizerPortal' in app_source
     assert "festival_wallets" in app_source and "festival_wallet_topups" in app_source
     assert "festival-wallet-receipts" in app_source and "review_festival_wallet_topup" in app_source
+    assert "apfWalletPayForm" in app_source and "create_festival_wallet_payment" in app_source
+    assert "apfVendorWalletRedeemForm" in app_source and "redeem_festival_wallet_payment" in app_source
+    assert "apfVendorWalletCamera" not in app_source or "apfVendorStartWalletCamera" in app_source
+    assert "apfArtistTipForm" in app_source and "tip_festival_performer" in app_source
+    assert "apfVendorWalletOps" in app_source and "festival_wallet_vendor_balances" in app_source
+    assert "performerWalletPortal" in app_source and "festival_wallet_artist_tips" in app_source
+    circulation_migration = Path("supabase/migrations/202612072030_festival_wallet_circulation.sql").read_text(encoding="utf-8")
+    assert "private.tip_festival_performer" in circulation_migration
+    assert "private.redeem_festival_wallet_payment" in wallet_migration
+    assert "vendor owners read their wallet payments" in circulation_migration
     assert "apfWalletTopupForm" in app_source and "apfWalletReceivingForm" in app_source
     wallet_migration = Path("supabase/migrations/202612071805_festival_wallet_manual_topups.sql").read_text(encoding="utf-8")
     assert "private.review_festival_wallet_topup" in wallet_migration and "finance.refund" in wallet_migration
