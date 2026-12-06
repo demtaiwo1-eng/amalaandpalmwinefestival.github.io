@@ -213,7 +213,7 @@
         button.disabled=false;
       }));
     }
-    panel.querySelectorAll("[data-vendor-package]").forEach(button=>button.addEventListener("click",async()=>{if(!currentUser)return;button.disabled=true;const {data,error}=await client.functions.invoke("create-vendor-enrollment-checkout",{body:{vendor_id:vendor.id,package_id:button.dataset.vendorPackage}});if(error||!data?.authorization_url){alert(error?.message||data?.error||"Could not start vendor payment");button.disabled=false;return;}location.href=data.authorization_url;}));
+    panel.querySelectorAll("[data-vendor-package]").forEach(button=>button.addEventListener("click",async()=>{if(ACTIVATION_HOLD){alert("Vendor package checkout is on hold.");return;}if(!currentUser)return;button.disabled=true;const {data,error}=await client.functions.invoke("create-vendor-enrollment-checkout",{body:{vendor_id:vendor.id,package_id:button.dataset.vendorPackage}});if(error||!data?.authorization_url){alert(error?.message||data?.error||"Could not start vendor payment");button.disabled=false;return;}location.href=data.authorization_url;}));
     $("apfLoadSocialMedia")?.addEventListener("click",async()=>{
       const target=$("apfSocialMediaLibrary");target.textContent="Loading your recent Instagram posts…";
       const {data,error}=await client.functions.invoke("social-media-library",{body:{vendor_id:vendor.id}});
@@ -672,6 +672,7 @@
     vendorDirectory.querySelectorAll("[data-vendor-interest]").forEach(btn=>btn.addEventListener("click",()=>recordInterest(btn,btn.dataset.vendorInterest)));
     vendorDirectory.querySelectorAll("[data-product-interest]").forEach(btn=>btn.addEventListener("click",()=>recordInterest(btn,btn.dataset.vendorId,btn.dataset.productInterest)));
     vendorDirectory.querySelectorAll("[data-buy-product]").forEach(btn=>btn.addEventListener("click",async()=>{
+      if(ACTIVATION_HOLD){alert("Marketplace checkout is on hold.");return;}
       if(!currentUser){openAuth("signin");return;}
       btn.disabled=true;
       try{
