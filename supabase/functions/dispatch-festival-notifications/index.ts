@@ -18,7 +18,7 @@ Deno.serve(async(req:Request)=>{
   const {data:rows,error:qe}=await queue;
   if(qe)throw qe;let sent=0,skipped=0,failed=0;
   for(const n of rows||[]){
-   if(!brevo||!sender){await admin.from("festival_notifications").update({email_status:"skipped",email_error:"BREVO_API_KEY or BREVO_SENDER_EMAIL is not configured"}).eq("id",n.id);skipped++;continue;}
+   if(!brevo||!sender){skipped++;continue;}
    const {data:userData}=await admin.auth.admin.getUserById(n.user_id);const email=userData.user?.email;
    if(!email){await admin.from("festival_notifications").update({email_status:"failed",email_error:"Recipient email unavailable"}).eq("id",n.id);failed++;continue;}
    const resp=await fetch("https://api.brevo.com/v3/smtp/email",{method:"POST",headers:{"api-key":brevo,"Content-Type":"application/json"},body:JSON.stringify({sender:{email:sender,name:"Amala & Palmwine Festival"},to:[{email}],subject:n.title,htmlContent:"<div style='font-family:Arial,sans-serif;line-height:1.6'><h2>"+n.title.replace(/[&<>]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;"}[c]!))+"</h2><p>"+n.body.replace(/[&<>]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;"}[c]!))+"</p><p>Amala & Palmwine Festival</p></div>"})});
