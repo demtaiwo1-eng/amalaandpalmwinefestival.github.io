@@ -10,7 +10,7 @@ Deno.serve(async(req:Request)=>{
   const userClient=createClient(url,anon,{global:{headers:{Authorization:auth}}});const {data:{user},error}=await userClient.auth.getUser();if(error||!user)return json({error:"invalid_session"},401);
   const {data:profile}=await userClient.from("profiles").select("role").eq("id",user.id).maybeSingle();
   const {data:member}=await userClient.from("festival_team_members").select("team_role,permissions,status").eq("user_id",user.id).eq("status","active").maybeSingle();
-  const allowed=profile?.role==="organizer"||!!(member&&(["owner","administrator"].includes(member.team_role)||(member.permissions||[]).includes("finance.read")));
+  const allowed=profile?.role==="organizer"||!!(member&&(["owner","administrator"].includes(member.team_role)||(member.permissions||[]).includes("finance.refund")));
   if(!allowed)return json({error:"finance_permission_required"},403);
   const {refund_request_id}=await req.json();if(typeof refund_request_id!=="string")return json({error:"refund_request_id_required"},400);
   const admin=createClient(url,service,{auth:{persistSession:false,autoRefreshToken:false}});
