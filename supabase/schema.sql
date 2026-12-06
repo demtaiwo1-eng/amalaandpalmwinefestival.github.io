@@ -241,7 +241,7 @@ create table public.vendor_order_items (
   line_total_kobo bigint not null check (line_total_kobo = quantity * unit_price_kobo)
 );
 alter table public.vendor_orders add column fulfillment_status text not null default 'awaiting_fulfillment'
-  check (fulfillment_status in ('awaiting_fulfillment','preparing','ready_for_pickup','dispatched','completed','cancelled'));
+  check (fulfillment_status in ('awaiting_fulfillment','preparing','ready_for_pickup','dispatched','completed'));
 alter table public.vendor_orders add column delivery_notes text;
 
 
@@ -803,7 +803,7 @@ create or replace function public.update_vendor_order_fulfillment(p_order_id uui
 returns void language plpgsql security definer set search_path=''
 as $fn$
 begin
-  if p_status not in ('preparing','ready_for_pickup','dispatched','completed','cancelled') then raise exception 'invalid_fulfillment_status'; end if;
+  if p_status not in ('preparing','ready_for_pickup','dispatched','completed') then raise exception 'invalid_fulfillment_status'; end if;
   update public.vendor_orders o set fulfillment_status=p_status,delivery_notes=left(coalesce(p_notes,''),1000)
   from public.vendors v
   where o.id=p_order_id and o.vendor_id=v.id and v.owner_user_id=auth.uid() and o.status='paid';
