@@ -30,6 +30,13 @@ try:
     assert driver.find_element(By.ID, "tickets").is_displayed()
     assert driver.find_element(By.ID, "portals").is_displayed()
     assert driver.find_element(By.ID, "news").is_displayed()
+    partners = driver.find_element(By.ID, "partners")
+    assert partners.is_displayed()
+    assert "Eko Tourism Foundation" in partners.text
+    assert "Participating businesses" in partners.text
+    assert "Chief Olorogun Adodo" in partners.text
+    assert "not labelled as a paid sponsorship" in partners.text
+    assert driver.find_element(By.CSS_SELECTOR, ".sponsor-invite a[href*="instagram.com/amala_and_palmwine_festival"]")
     assert len(driver.find_elements(By.CSS_SELECTOR, "#festivalNewsGrid .instagram-source-card")) >= 4
     assert len(driver.find_elements(By.CSS_SELECTOR, ".apf-instagram-embed")) >= 5
     assert "DgczMJ4oM9F" in driver.page_source
