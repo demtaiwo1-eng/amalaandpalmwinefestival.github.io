@@ -11,17 +11,28 @@ Festival activation is intentionally on hold. The following backend flags must r
 
 The checkout, refund and email Edge Functions reject requests while their respective flags are disabled. Each also has a hard-coded `ACTIVATION_HOLD = true` server-side lock, so an existing environment value cannot override this hold. Do not create live payment or refund transactions, send outbound email, or connect production social accounts during this hold. Continue development and safe browser/source tests only.
 
+## Developer administrator account
+
+The developer account is separate from the Festival Owner account:
+
+- Developer: `demtaiwo1@gmail.com` — team role `administrator`.
+- Festival Owner: a separate email address, to be supplied later — team role `owner`.
+
+The developer account must first register through the festival website and complete email verification. Then open the Supabase SQL Editor for project `wrbnvennrmrcgxdqvyoq` and run `supabase/BOOTSTRAP_DEVELOPER_ADMIN.sql`. The script checks the exact account and verified-email timestamp, creates a missing profile only if needed, activates the administrator team membership, and writes an audit record. It does not change the profile role, grant the owner role, or create credentials. Sign out and back in after the script succeeds.
+
+Administrators have broad operational permissions, but owner-only checks remain reserved for the separate Festival Owner account. Do not add `team.manage` as a delegated permission or use the owner bootstrap script for the developer account.
+
 ## Owner account activation
 
-The first Festival Owner email has not yet been supplied, so no account has been granted administrator access.
+The Festival Owner email has not yet been supplied. When it is available:
 
-1. Create an account on the festival website using the exact email address that will own the festival.
+1. Create an account on the festival website using the exact owner email.
 2. Verify that email and sign in once.
 3. In the Supabase dashboard for project `wrbnvennrmrcgxdqvyoq`, open SQL Editor.
-4. Open `supabase/BOOTSTRAP_ORGANIZER.sql` from this repository, replace `REPLACE_WITH_OWNER_EMAIL` with the verified email, and run it.
-5. Sign out and sign back in. The account will then have the Festival Owner role and full administration access.
+4. Open `supabase/BOOTSTRAP_ORGANIZER.sql`, replace `REPLACE_WITH_OWNER_EMAIL` with the verified email, and run it.
+5. Sign out and sign back in. The separate account will then have the Festival Owner role.
 
-Do not put the owner email or any service-role credential in browser code. Public registration never grants staff privileges.
+Do not put either email or any service-role credential in browser code. Public registration never grants staff privileges.
 
 ## Team invitations
 
