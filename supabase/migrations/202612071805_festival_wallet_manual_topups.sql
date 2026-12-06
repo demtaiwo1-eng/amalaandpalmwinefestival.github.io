@@ -26,7 +26,7 @@ create policy "wallet owner submits pending topup" on public.festival_wallet_top
 create policy "wallet owner or finance reads ledger" on public.festival_wallet_ledger for select to authenticated using(user_id=auth.uid() or private.has_permission('finance.read') or private.has_permission('finance.refund'));
 insert into storage.buckets(id,name,public,file_size_limit,allowed_mime_types) values('festival-wallet-receipts','festival-wallet-receipts',false,10485760,array['image/jpeg','image/png','image/webp','application/pdf']) on conflict(id) do nothing;
 create policy "upload own wallet receipt" on storage.objects for insert to authenticated with check(bucket_id='festival-wallet-receipts' and (storage.foldername(name))[1]=auth.uid()::text);
-create policy "read own or finance wallet receipts" on storage.objects for select to authenticated using(bucket_id='festival-wallet-receipts' and ((storage.foldername(name))[1]=auth.uid()::text or private.has_permission('finance.refund')));
+create policy "read own or finance wallet receipts" on storage.objects for select to authenticated using(bucket_id='festival-wallet-receipts' and ((storage.foldername(name))[1]=auth.uid()::text or private.has_permission('finance.read') or private.has_permission('finance.refund')));
 create or replace function private.review_festival_wallet_topup(p_topup_id uuid,p_decision text,p_receiving_account_id uuid,p_received_amount_kobo bigint,p_note text default null) returns void language plpgsql security definer set search_path='' as $$
 declare t public.festival_wallet_topups%rowtype; w public.festival_wallets%rowtype; a public.festival_wallet_receiving_accounts%rowtype; bal bigint;
 begin
