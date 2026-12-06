@@ -239,6 +239,54 @@
     <div class="apf-live-card"><h3>Marketing media moderation</h3><div id="apfMediaQueue">Loading…</div></div>
     <div class="apf-live-card"><h3>Performer applications</h3><div id="apfPerformerQueue">Loading…</div></div>
     <div class="apf-live-card"><h3>Entry scanner</h3><label>Scan QR token or paste ticket QR payload</label><input id="apfScanToken" placeholder="ticket-id.signature"><div class="apf-actions"><button class="btn" id="apfScanButton">Verify and check in</button><button class="btn outline" id="apfStartCamera">Start camera scanner</button></div><div id="apfQrReader" style="max-width:420px;margin-top:12px"></div><p id="apfScanResult" class="apf-message"></p></div>`;
+    panel.insertAdjacentHTML("beforeend",\`
+      <div class="apf-live-card"><h3>Instagram news & highlights studio</h3>
+        <p class="apf-muted">Use Instagram posts and ads only. Record the subject and dissect the visual approach. Publish a story with a link back to Instagram. Reuse a photo only when you own it or have explicit permission.</p>
+        <form id="apfFestivalStoryForm" class="form-grid">
+          <div class="field"><label>Headline</label><input name="headline" required minlength="8" maxlength="140" placeholder="A story worth discovering"></div>
+          <div class="field"><label>Featured subject</label><input name="subject" required maxlength="120" placeholder="Amala, palmwine, chef, performer…"></div>
+          <div class="field full"><label>Short highlight</label><textarea name="summary" required minlength="20" maxlength="360" placeholder="A short introduction for the landing page"></textarea></div>
+          <div class="field full"><label>Full story / more information</label><textarea name="story_body" required minlength="30" maxlength="6000" placeholder="Give interested visitors useful context and details"></textarea></div>
+          <div class="field"><label>Story type</label><select name="category"><option value="news">Festival news</option><option value="food">Food story</option><option value="people">People & makers</option><option value="culture">Culture</option><option value="music">Music</option><option value="vendor">Vendor feature</option><option value="highlight" selected>Highlight</option></select></div>
+          <div class="field"><label>Instagram handle</label><input name="instagram_handle" placeholder="@account"></div>
+          <div class="field full"><label>Original Instagram post / Reel URL</label><input name="instagram_permalink" type="url" required placeholder="https://www.instagram.com/p/…"></div>
+          <div class="field full"><label>Instagram media image URL (optional)</label><input name="cover_image_url" type="url" placeholder="Use an authorised media URL only"></div>
+          <div class="field full"><label><input type="checkbox" name="image_rights_confirmed" style="width:auto"> I own this image or have permission to reuse it in festival marketing</label></div>
+          <div class="field full"><label>Visual dissection — composition, colours, typography, subject, lighting, motion and hook</label><textarea name="visual_analysis" required minlength="20" maxlength="3000" placeholder="Describe the creative structure; do not copy another advertiser's artwork"></textarea></div>
+          <div class="field full"><label>Festival marketing adaptation</label><textarea name="marketing_angle" required minlength="20" maxlength="2000" placeholder="How should the subject inspire original festival content?"></textarea></div>
+          <div class="field"><label>More information should lead to</label><select name="related_section"><option value="experience">Festival experience</option><option value="cuisines">African cuisines</option><option value="program">Programme</option><option value="vendors">Marketplace</option><option value="tickets">Tickets</option><option value="portals">Participant portals</option></select></div>
+          <div class="field"><label>Publication</label><select name="is_published"><option value="false">Save as draft</option><option value="true">Publish to landing page</option></select></div>
+          <div class="field full"><button class="btn">Save Instagram story & creative review</button><p id="apfFestivalStoryMessage" class="apf-message" aria-live="polite"></p></div>
+        </form>
+        <details class="content-dropdown" style="margin-top:14px"><summary>Recent Instagram creative reviews</summary><div id="apfInstagramReviewList" class="apf-live-grid"><p class="apf-muted">Loading reviews…</p></div></details>
+      </div>\`);
+    const {data:creativeReviews}=await client.from("instagram_creative_reviews").select("subject,source_permalink,visual_analysis,marketing_angle,created_at").order("created_at",{ascending:false}).limit(12);
+    $("apfInstagramReviewList").innerHTML=(creativeReviews||[]).map(review=>\`<article class="apf-live-card"><strong>\${esc(review.subject)}</strong><p class="apf-muted">\${esc(review.visual_analysis)}</p><p class="apf-muted"><strong>Marketing adaptation:</strong> \${esc(review.marketing_angle)}</p><a href="\${esc(review.source_permalink)}" target="_blank" rel="noopener noreferrer">Open Instagram source ↗</a></article>\`).join("")||"<p class='apf-muted'>No creative reviews saved yet.</p>";
+    $("apfFestivalStoryForm").addEventListener("submit",async e=>{
+      e.preventDefault();
+      const form=e.currentTarget, data=new FormData(form), note=$("apfFestivalStoryMessage");
+      const instagramUrl=String(data.get("instagram_permalink")||"").trim();
+      let parsedUrl;try{parsedUrl=new URL(instagramUrl);}catch{message(note,"Enter a valid Instagram post or Reel URL.",true);return;}
+      if(parsedUrl.protocol!=="https:"||!(parsedUrl.hostname==="instagram.com"||parsedUrl.hostname.endsWith(".instagram.com"))){message(note,"Only Instagram source URLs are accepted for festival news and creative reviews.",true);return;}
+      const imageUrl=String(data.get("cover_image_url")||"").trim();
+      const rights=data.get("image_rights_confirmed")==="on";
+      if(imageUrl&&!rights){message(note,"Confirm image ownership or permission before using an image in the application.",true);return;}
+      const payload={headline:String(data.get("headline")).trim(),subject:String(data.get("subject")).trim(),summary:String(data.get("summary")).trim(),story_body:String(data.get("story_body")).trim(),category:data.get("category"),instagram_permalink:instagramUrl,instagram_handle:String(data.get("instagram_handle")||"").trim()||null,cover_image_url:imageUrl||null,image_rights_confirmed:rights,related_section:data.get("related_section"),is_published:false,created_by:currentUser.id};
+      const {data:story,error}=await client.from("festival_stories").insert(payload).select("id").single();
+      if(error){message(note,error.message,true);return;}
+      const review={story_id:story.id,source_permalink:instagramUrl,subject:payload.subject,visual_analysis:String(data.get("visual_analysis")).trim(),marketing_angle:String(data.get("marketing_angle")).trim(),created_by:currentUser.id};
+      const {error:reviewError}=await client.from("instagram_creative_reviews").insert(review);
+      if(reviewError){await client.from("festival_stories").delete().eq("id",story.id);message(note,"Story was not saved because the private creative review failed: "+reviewError.message,true);return;}
+      if(data.get("is_published")==="true"){
+        const {error:publishError}=await client.from("festival_stories").update({is_published:true,published_at:new Date().toISOString()}).eq("id",story.id);
+        if(publishError){message(note,"Saved as a draft; publication failed: "+publishError.message,true);return;}
+      }
+      message(note,data.get("is_published")==="true"?"Instagram story published to the landing page.":"Instagram story saved as a draft.");
+      form.reset();
+      if(window.refreshFestivalNews)await window.refreshFestivalNews();
+      const {data:latestReviews}=await client.from("instagram_creative_reviews").select("subject,source_permalink,visual_analysis,marketing_angle,created_at").order("created_at",{ascending:false}).limit(12);
+      $("apfInstagramReviewList").innerHTML=(latestReviews||[]).map(review=>\`<article class="apf-live-card"><strong>\${esc(review.subject)}</strong><p class="apf-muted">\${esc(review.visual_analysis)}</p><p class="apf-muted"><strong>Marketing adaptation:</strong> \${esc(review.marketing_angle)}</p><a href="\${esc(review.source_permalink)}" target="_blank" rel="noopener noreferrer">Open Instagram source ↗</a></article>\`).join("")||"<p class='apf-muted'>No creative reviews saved yet.</p>";
+    });
     const {data:events}=await client.from("events").select("id,name").order("created_at",{ascending:false});
     ["apfEventSelect","apfPromoEvent","apfProgrammeEvent"].forEach(id=>{const el=$(id);el.innerHTML=(events||[]).map(ev=>`<option value="${ev.id}">${esc(ev.name)}</option>`).join("");});
     $("apfEventForm").addEventListener("submit",async e=>{e.preventDefault();const f=new FormData(e.target);const name=f.get("name");const payload={name,slug:f.get("slug")||slugify(name)+"-"+Date.now().toString().slice(-5),venue_name:f.get("venue_name"),venue_address:f.get("venue_address"),description:f.get("description"),starts_at:f.get("starts_at")?new Date(f.get("starts_at")).toISOString():null,ends_at:f.get("ends_at")?new Date(f.get("ends_at")).toISOString():null,capacity:f.get("capacity")?Number(f.get("capacity")):null,status:f.get("status")};const {data,error}=await client.from("events").insert(payload).select("id,name").single();message($("apfEventMessage"),error?.message||"Event saved.",!!error);if(data){const option=new Option(data.name,data.id,true,true);$("apfEventSelect").add(option.cloneNode(true));$("apfPromoEvent").add(option);}});
