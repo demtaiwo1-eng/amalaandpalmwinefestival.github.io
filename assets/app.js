@@ -252,6 +252,37 @@
     const {data:shopOrders, error:shopOrderError}=await client.from("vendor_orders").select("id,status,total_kobo,currency,fulfillment_status,delivery_notes,created_at,vendor:vendors(business_name),items:vendor_order_items(quantity,unit_price_kobo,line_total_kobo,product:vendor_products(name))").eq("customer_user_id",currentUser.id).order("created_at",{ascending:false}).limit(30);
     if(shopOrderError)throw shopOrderError;
     const list=tickets||[];
+    const [fw,fa,ft,fl]=await Promise.all([
+      client.from("festival_wallets").select("wallet_number,balance_kobo").eq("user_id",currentUser.id).maybeSingle(),
+      client.from("festival_wallet_receiving_accounts").select("id,bank_name,account_name,account_number,is_virtual_account,instructions").eq("is_active",true),
+      client.from("festival_wallet_topups").select("id,requested_amount_kobo,credited_amount_kobo,bank_reference,status,review_note,created_at").eq("user_id",currentUser.id).order("created_at",{ascending:false}).limit(12),
+      client.from("festival_wallet_ledger").select("amount_kobo,balance_after_kobo,description,created_at").eq("user_id",currentUser.id).order("created_at",{ascending:false}).limit(8)
+    ]);
+    let walletHtml="";
+    if(fw.data){
+      const accountOptions=(fa.data||[]).map(x=>"<option value='"+esc(x.id)+"'>"+esc(x.bank_name+" · "+x.account_name+" · "+x.account_number)+"</option>").join("");
+      const bankDetails=(fa.data||[]).map(x=>"<article class='apf-live-card'><strong>"+esc(x.bank_name)+(x.is_virtual_account?" · Virtual account":" · Bank account")+"</strong><p>"+esc(x.account_name)+"</p><p class='apf-wallet-number'>"+esc(x.account_number)+"</p><p class='apf-muted'>"+esc(x.instructions||"Use your wallet ID as transfer narration where supported.")+"</p></article>").join("");
+      const topupRows=(ft.data||[]).map(x=>"<div class='apf-actions'><strong>"+money(x.requested_amount_kobo)+"</strong><span class='tag'>"+esc(x.status)+"</span><span>"+new Date(x.created_at).toLocaleString()+"</span><small>"+esc(x.review_note||x.bank_reference)+"</small>"+(x.credited_amount_kobo?"<b>Credited "+money(x.credited_amount_kobo)+"</b>":"")+"</div>").join("");
+      const ledgerRows=(fl.data||[]).map(x=>"<div class='apf-actions'><strong>"+money(x.amount_kobo)+"</strong><span>"+esc(x.description)+"</span><small>Balance "+money(x.balance_after_kobo)+" · "+new Date(x.created_at).toLocaleString()+"</small></div>").join("");
+      walletHtml="<section class='apf-live-card apf-festival-wallet' id='apfFestivalWallet'><span class='tag'>Festival spending account</span><h3>Your Festival Wallet</h3><div class='apf-wallet-balance'><span>Available festival credits</span><strong>"+money(fw.data.balance_kobo)+"</strong></div><p class='apf-muted'>Wallet ID: <strong>"+esc(fw.data.wallet_number)+"</strong>. This is a festival spending balance, not a bank deposit. Credits become spendable only after the finance team verifies your bank receipt.</p><h4>Official receiving accounts</h4>"+(bankDetails||"<p class='apf-muted'>The organizer has not published a receiving account yet. Top-ups are not open.</p>")+"<h4>Submit a bank transfer receipt</h4><form id='apfWalletTopupForm' class='form-grid'><div class='field'><label>Payee account</label><select name='receiving_account_id' required "+(accountOptions?"":"disabled")+">"+accountOptions+"</select></div><div class='field'><label>Amount sent (NGN)</label><input name='amount' type='number' min='1' step='.01' required></div><div class='field'><label>Payer name</label><input name='payer_name' maxlength='160' required></div><div class='field'><label>Bank transaction reference</label><input name='bank_reference' maxlength='120' required></div><div class='field full'><label>Receipt (JPG, PNG, WEBP or PDF; max 10 MB)</label><input name='receipt' type='file' accept='image/jpeg,image/png,image/webp,application/pdf' required></div><div class='field full'><button class='btn' "+(accountOptions?"":"disabled")+">Submit for verification</button><p id='apfWalletTopupMessage' class='apf-message' aria-live='polite'></p></div></form><h4>Top-up history</h4>"+(topupRows||"<p class='apf-muted'>No top-ups submitted.</p>")+"<h4>Wallet activity</h4>"+(ledgerRows||"<p class='apf-muted'>No wallet activity yet.</p>")+"</section>";
+    }else{
+      walletHtml="<section class='apf-live-card'><h3>Festival Wallet</h3><p class='apf-muted'>The wallet database migration is awaiting installation. Your other guest account features remain available.</p></section>";
+    }
+    panel.insertAdjacentHTML("beforeend",walletHtml);
+    $("apfWalletTopupForm")?.addEventListener("submit",async e=>{
+      e.preventDefault();const form=e.currentTarget,fd=new FormData(form),file=fd.get("receipt"),btn=form.querySelector("button");
+      if(!file||!file.size){message($("apfWalletTopupMessage"),"Choose your bank receipt.",true);return;}
+      if(file.size>10485760||!["image/jpeg","image/png","image/webp","application/pdf"].includes(file.type)){message($("apfWalletTopupMessage"),"Use JPG, PNG, WEBP or PDF up to 10 MB.",true);return;}
+      const amount=Math.round(Number(fd.get("amount"))*100);if(!Number.isSafeInteger(amount)||amount<100){message($("apfWalletTopupMessage"),"Enter a valid amount.",true);return;}
+      btn.disabled=true;
+      try{
+        const ext=file.type==="application/pdf"?"pdf":file.type.split("/")[1].replace("jpeg","jpg"),path=currentUser.id+"/"+crypto.randomUUID()+"."+ext;
+        const uploaded=await client.storage.from("festival-wallet-receipts").upload(path,file,{contentType:file.type,upsert:false});if(uploaded.error)throw uploaded.error;
+        const saved=await client.from("festival_wallet_topups").insert({user_id:currentUser.id,wallet_number:fw.data.wallet_number,receiving_account_id:String(fd.get("receiving_account_id")),requested_amount_kobo:amount,payer_name:String(fd.get("payer_name")).trim(),bank_reference:String(fd.get("bank_reference")).trim(),receipt_path:path,status:"pending"});
+        if(saved.error)throw saved.error;
+        message($("apfWalletTopupMessage"),"Receipt submitted. Credits will be added after finance verification.");form.reset();window.openPortal("guest");
+      }catch(err){message($("apfWalletTopupMessage"),err.message||"Receipt submission failed.",true);btn.disabled=false;}
+    });
     panel.innerHTML+='<div class="apf-live-card"><h3>Your festival tickets</h3><div id="apfGuestTickets">'+(list.length?list.map(t=>`<div class="apf-live-card"><strong>${esc(t.ticket_number)}</strong> · ${esc(t.status)} <button class="apf-actions" data-qr-ticket="${t.id}">Show QR</button><div id="qr-${t.id}"></div></div>`).join(""):"<p class='apf-muted'>No paid tickets yet. Your tickets appear here after payment confirmation.</p>")+'</div></div>';
     panel.querySelectorAll("[data-qr-ticket]").forEach(btn=>btn.addEventListener("click",async()=>{
       const {data,error}=await client.functions.invoke("ticket-qr",{body:{ticket_id:btn.dataset.qrTicket}});
