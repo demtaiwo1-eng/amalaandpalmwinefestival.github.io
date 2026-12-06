@@ -271,7 +271,7 @@
         schedule.innerHTML=items.map(item=>`<div class="slot"><small>${item.starts_at?new Date(item.starts_at).toLocaleTimeString([],{hour:"2-digit",minute:"2-digit"}):"FESTIVAL PROGRAMME"} ${item.stage_name?" · "+esc(item.stage_name):""}</small><h3>${esc(item.title)}</h3><p class="notice">${esc(item.description||item.category)}</p></div>`).join("");
       }
       const note=document.querySelector(".hero-note");
-      if(note){const details=[event.venue_name,event.starts_at?new Date(event.starts_at).toLocaleDateString():null].filter(Boolean).join(" · ");if(details)note.textContent=details+" · YORUBA CULTURE · LOCAL CUISINE · LIVE STAGE";}
+      if(note){const details=[event.venue_name,event.starts_at?new Date(event.starts_at).toLocaleDateString():null].filter(Boolean).join(" · ");if(details)note.textContent=details+" · NIGERIAN ROOTS · AFRICAN CUISINES · LIVE STAGE";}
     }catch(_e){}
   }
   loadPublishedProgramme();
