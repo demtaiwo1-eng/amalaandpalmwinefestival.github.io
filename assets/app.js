@@ -232,6 +232,51 @@
     }));
     const orderRows=(shopOrders||[]).map(order=>'<div class="apf-actions"><strong>'+money(order.total_kobo)+'</strong><span class="tag">'+esc(order.status)+'</span><span>'+esc(order.fulfillment_status||"awaiting_fulfillment")+'</span><span class="apf-muted">'+esc(order.delivery_notes||"No vendor update yet")+'</span></div>').join("");
     panel.insertAdjacentHTML("beforeend",'<div class="apf-live-card"><h3>Your marketplace orders</h3>'+(orderRows||"<p class='apf-muted'>No marketplace purchases yet.</p>")+'</div>');
+    const [wallet,plans,reviewable]=await Promise.all([
+      client.from("loyalty_wallets").select("points_balance").eq("user_id",currentUser.id).maybeSingle(),
+      client.from("event_plans").select("id,title,event_type,event_date,venue,guest_count,budget_min_kobo,budget_max_kobo,status,created_at").eq("user_id",currentUser.id).order("created_at",{ascending:false}).limit(20),
+      client.from("vendor_orders").select("id,vendor_id,total_kobo,created_at").eq("customer_user_id",currentUser.id).eq("status","paid").eq("fulfillment_status","completed").order("created_at",{ascending:false}).limit(20)
+    ]);
+    const planRows=plans.data||[];
+    const planIds=planRows.map(p=>p.id);
+    const [quotes,tasks,reviews]=await Promise.all([
+      planIds.length?client.from("event_vendor_quotes").select("id,plan_id,amount_kobo,inclusions,status,expires_at,vendor:vendors(business_name)").in("plan_id",planIds):Promise.resolve({data:[]}),
+      planIds.length?client.from("event_plan_tasks").select("id,plan_id,title,due_date,is_complete").in("plan_id",planIds).order("created_at"):Promise.resolve({data:[]}),
+      (reviewable.data||[]).length?client.from("vendor_reviews").select("vendor_order_id").in("vendor_order_id",reviewable.data.map(o=>o.id)):Promise.resolve({data:[]})
+    ]);
+    const reviewed=new Set((reviews.data||[]).map(x=>x.vendor_order_id));
+    panel.insertAdjacentHTML("beforeend",`
+      <section class="apf-live-card" id="apfLoyaltyWallet"><span class="tag">Festival rewards</span><h3>Your Food Passport & rewards</h3><div class="apf-kpi"><strong>${Number(wallet.data?.points_balance||0).toLocaleString()}</strong><span>Available points</span></div><p class="apf-muted">Earn 1 reward point for every ₦1,000 in verified ticket and marketplace purchases. Points are credited only after server-confirmed payment.</p></section>
+      <section class="apf-live-card" id="apfEventPlanner"><span class="tag">Event Command Centre</span><h3>Plan your celebration</h3><p class="apf-muted">Tell us what you are planning. Approved vendors can respond with itemised quotes, and you can track the plan and tasks here.</p>
+      <form id="apfEventPlanForm" class="form-grid">
+        <div class="field"><label>Event name</label><input name="title" required minlength="3" maxlength="140" placeholder="My celebration"></div>
+        <div class="field"><label>Event type</label><select name="event_type"><option>Wedding</option><option>Birthday</option><option>Corporate event</option><option>Family celebration</option><option>Festival / community event</option><option>Other</option></select></div>
+        <div class="field"><label>Event date</label><input name="event_date" type="date" min="${new Date().toISOString().slice(0,10)}"></div>
+        <div class="field"><label>Venue / location</label><input name="venue" placeholder="Area, city or venue"></div>
+        <div class="field"><label>Expected guests</label><input name="guest_count" type="number" min="1" max="10000" value="50" required></div>
+        <div class="field"><label>Minimum budget (NGN)</label><input name="budget_min" type="number" min="0"></div>
+        <div class="field"><label>Maximum budget (NGN)</label><input name="budget_max" type="number" min="0"></div>
+        <div class="field full"><label>What do you need?</label><textarea name="notes" maxlength="3000" placeholder="Food, drinks, catering, décor, music, equipment, delivery, special requirements…"></textarea></div>
+        <div class="field full"><button class="btn">Create my event plan</button><p id="apfEventPlanMessage" class="apf-message" aria-live="polite"></p></div>
+      </form>
+      <div id="apfMyPlans">${planRows.map(p=>{
+        const qs=(quotes.data||[]).filter(q=>q.plan_id===p.id);
+        const ts=(tasks.data||[]).filter(t=>t.plan_id===p.id);
+        return `<article class="apf-live-card" data-plan-id="${p.id}"><span class="tag">${esc(p.status)}</span><h3>${esc(p.title)}</h3><p class="apf-muted">${esc(p.event_type)} · ${esc(p.event_date||"Date to be confirmed")} · ${esc(p.guest_count)} guests · ${esc(p.venue||"Venue to be confirmed")}</p><p>${esc(p.budget_min_kobo==null?"":money(p.budget_min_kobo)+" – ")}${esc(p.budget_max_kobo==null?"Budget not set":money(p.budget_max_kobo))}</p><p>${esc(p.status==="submitted"?"Waiting for vendor responses":p.status==="planning"?"Planning in progress":p.status)}</p><h4>Vendor quotations</h4>${qs.map(q=>`<div class="apf-actions"><strong>${esc(q.vendor?.business_name||"Festival vendor")}</strong><span>${money(q.amount_kobo)}</span><span>${esc(q.status)}</span><p>${esc(q.inclusions)}</p>${q.status==="quoted"?`<button data-accept-quote="${q.id}">Accept quotation</button>`:""}</div>`).join("")||"<p class='apf-muted'>No quotations received yet.</p>"}<h4>Planning checklist</h4><div>${ts.map(t=>`<label class="apf-actions"><input type="checkbox" data-task-toggle="${t.id}" ${t.is_complete?"checked":""} style="width:auto"><span>${esc(t.title)}</span></label>`).join("")||"<p class='apf-muted'>Add tasks to keep your plan on track.</p>"}</div><form class="form-grid" data-task-form="${p.id}"><div class="field"><label>Add a task</label><input name="title" required maxlength="180" placeholder="Confirm catering menu"></div><div class="field"><label>Due date</label><input name="due_date" type="date"></div><div class="field full"><button class="btn outline">Add task</button></div></form></article>`;
+      }).join("")||"<p class='apf-muted'>Your event plans will appear here after you create one.</p>"}</div></section>
+      <section class="apf-live-card" id="apfReviewOrders"><h3>Review completed vendor orders</h3>${(reviewable.data||[]).filter(o=>!reviewed.has(o.id)).map(o=>`<form class="form-grid" data-review-order="${o.id}" data-review-vendor="${o.vendor_id}"><div class="field"><label>Rating</label><select name="rating"><option value="5">★★★★★ Excellent</option><option value="4">★★★★ Very good</option><option value="3">★★★ Good</option><option value="2">★★ Needs improvement</option><option value="1">★ Poor</option></select></div><div class="field"><label>Your experience</label><input name="review_text" maxlength="1200" placeholder="Share a helpful review"></div><div class="field full"><button class="btn outline">Submit review</button></div></form>`).join("")||"<p class='apf-muted'>No completed orders awaiting a review.</p>"}</section>
+    `);
+    $("apfEventPlanForm")?.addEventListener("submit",async e=>{
+      e.preventDefault();const form=e.currentTarget,fd=new FormData(form);const min=fd.get("budget_min"),max=fd.get("budget_max");
+      if(min&&max&&Number(max)<Number(min)){message($("apfEventPlanMessage"),"Maximum budget must be at least the minimum budget.",true);return;}
+      const {data,error}=await client.from("event_plans").insert({user_id:currentUser.id,title:String(fd.get("title")).trim(),event_type:fd.get("event_type"),event_date:fd.get("event_date")||null,venue:String(fd.get("venue")||"").trim()||null,guest_count:Number(fd.get("guest_count")),budget_min_kobo:min?Math.round(Number(min)*100):null,budget_max_kobo:max?Math.round(Number(max)*100):null,notes:String(fd.get("notes")||"").trim()||null,status:"submitted"}).select("id").single();
+      if(error){message($("apfEventPlanMessage"),error.message,true);return;}message($("apfEventPlanMessage"),"Event plan submitted. Approved vendors can now prepare quotations.");form.reset();await guestPortal();
+    });
+    panel.querySelectorAll("[data-accept-quote]").forEach(btn=>btn.addEventListener("click",async()=>{btn.disabled=true;const {error}=await client.rpc("accept_event_vendor_quote",{p_quote_id:btn.dataset.acceptQuote});if(error){alert(error.message);btn.disabled=false;}else await guestPortal();}));
+    panel.querySelectorAll("[data-task-form]").forEach(form=>form.addEventListener("submit",async e=>{e.preventDefault();const fd=new FormData(form);const {error}=await client.from("event_plan_tasks").insert({plan_id:form.dataset.taskForm,title:String(fd.get("title")).trim(),due_date:fd.get("due_date")||null});if(error)alert(error.message);else await guestPortal();}));
+    panel.querySelectorAll("[data-task-toggle]").forEach(input=>input.addEventListener("change",async()=>{const {error}=await client.from("event_plan_tasks").update({is_complete:input.checked}).eq("id",input.dataset.taskToggle);if(error){alert(error.message);input.checked=!input.checked;}}));
+    panel.querySelectorAll("[data-review-order]").forEach(form=>form.addEventListener("submit",async e=>{e.preventDefault();const fd=new FormData(form);const {error}=await client.from("vendor_reviews").insert({vendor_order_id:form.dataset.reviewOrder,vendor_id:form.dataset.reviewVendor,user_id:currentUser.id,rating:Number(fd.get("rating")),review_text:String(fd.get("review_text")||"").trim()||null});if(error)alert(error.message);else{form.innerHTML="<p class='apf-muted'>Review submitted for moderation. Thank you.</p>";}}));
+
   }
 
   async function organizerPortal(){
