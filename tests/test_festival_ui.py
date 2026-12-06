@@ -75,6 +75,7 @@ try:
     assert 'food-passport-qr' in app_source and 'scan-food-passport' in app_source
     assert 'redeem_festival_reward' in app_source and 'request_festival_refund' in app_source
     assert 'process-payment-refund' in app_source and 'dispatch-festival-notifications' in app_source
+    assert app_source.count('client.functions.invoke("dispatch-festival-notifications"') == 1  # organizer-only manual action
     assert 'apfStartPassportCamera' in app_source
     assert Path("supabase/migrations/202612071800_food_passport_rewards_refunds_notifications.sql").exists()
     assert Path("supabase/migrations/202612071801_notification_and_refund_permission_hardening.sql").exists()
