@@ -270,6 +270,7 @@
       if(parsedUrl.protocol!=="https:"||!(parsedUrl.hostname==="instagram.com"||parsedUrl.hostname.endsWith(".instagram.com"))){message(note,"Only Instagram source URLs are accepted for festival news and creative reviews.",true);return;}
       const imageUrl=String(data.get("cover_image_url")||"").trim();
       const rights=data.get("image_rights_confirmed")==="on";
+      if(imageUrl){let imageParsed;try{imageParsed=new URL(imageUrl);}catch{message(note,"Enter a valid image URL.",true);return;}if(imageParsed.protocol!=="https:"){message(note,"Only secure HTTPS image URLs are accepted.",true);return;}}
       if(imageUrl&&!rights){message(note,"Confirm image ownership or permission before using an image in the application.",true);return;}
       const payload={headline:String(data.get("headline")).trim(),subject:String(data.get("subject")).trim(),summary:String(data.get("summary")).trim(),story_body:String(data.get("story_body")).trim(),category:data.get("category"),instagram_permalink:instagramUrl,instagram_handle:String(data.get("instagram_handle")||"").trim()||null,cover_image_url:imageUrl||null,image_rights_confirmed:rights,related_section:data.get("related_section"),is_published:false,created_by:currentUser.id};
       const {data:story,error}=await client.from("festival_stories").insert(payload).select("id").single();
