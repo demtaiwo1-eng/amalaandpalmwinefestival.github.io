@@ -1527,7 +1527,7 @@ create table if not exists public.festival_wallet_payments(id uuid primary key d
 alter table public.festival_wallet_vendor_balances enable row level security;
 alter table public.festival_wallet_payments enable row level security;
 grant select on public.festival_wallet_vendor_balances to authenticated;
-create policy "vendor owners read settlement balance" on public.festival_wallet_vendor_balances for select to authenticated using(exists(select 1 from public.vendors v where v.id=vendor_id and v.owner_user_id=auth.uid()) or private.has_permission('finance.refund'));
+create policy "vendor owners read settlement balance" on public.festival_wallet_vendor_balances for select to authenticated using(exists(select 1 from public.vendors v where v.id=vendor_id and v.owner_user_id=auth.uid()) or private.has_permission('finance.read') or private.has_permission('finance.refund'));
 create or replace function private.create_festival_wallet_payment(p_vendor_id uuid,p_amount_kobo bigint)
 returns text language plpgsql security definer set search_path=''
 as $$
