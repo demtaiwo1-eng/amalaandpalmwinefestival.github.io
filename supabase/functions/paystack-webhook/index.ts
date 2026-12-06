@@ -25,6 +25,35 @@ Deno.serve(async (req: Request) => {
     const event = JSON.parse(rawBody);
     const reference = event.data?.reference;
     if (typeof reference !== "string") return new Response("Missing reference", { status: 400 });
+    if (typeof event.event === "string" && event.event.startsWith("refund.")) {
+      const url = Deno.env.get("SUPABASE_URL")!;
+      const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
+      const admin = createClient(url, serviceKey, { auth: { persistSession: false, autoRefreshToken: false } });
+      const txReference = event.data?.transaction_reference ?? event.data?.transaction?.reference;
+      if (typeof txReference !== "string") return Response.json({ received: true, ignored: true });
+      const { data: payment } = await admin.from("payments").select("id,order_id,vendor_order_id,vendor_enrollment_id,amount_kobo").eq("provider_reference", txReference).maybeSingle();
+      if (!payment) return Response.json({ received: true, unmatched: true });
+      const refundReference = event.data?.refund_reference ?? event.data?.reference ?? null;
+      let requestQuery = admin.from("refund_requests").select("id,amount_kobo").eq("payment_id", payment.id).eq("status", "processing").order("created_at", { ascending: false }).limit(1);
+      if (typeof refundReference === "string") requestQuery = admin.from("refund_requests").select("id,amount_kobo").eq("payment_id", payment.id).eq("provider_refund_reference", refundReference).limit(1);
+      const { data: requests } = await requestQuery;
+      const request = requests?.[0];
+      if (!request) return Response.json({ received: true, unmatched: true });
+      const mapped = event.event === "refund.processed" ? "processed" : event.event === "refund.failed" ? "failed" : "processing";
+      await admin.from("refund_requests").update({ status: mapped, provider_payload: event.data, updated_at: new Date().toISOString(), processed_at: mapped === "processed" ? new Date().toISOString() : null }).eq("id", request.id);
+      if (mapped === "processed") {
+        const { data: completed } = await admin.from("refund_requests").select("amount_kobo").eq("payment_id", payment.id).eq("status", "processed");
+        const refunded = (completed || []).reduce((sum, item) => sum + Number(item.amount_kobo), 0);
+        if (refunded >= Number(payment.amount_kobo)) {
+          await admin.from("payments").update({ status: "refunded" }).eq("id", payment.id);
+          if (payment.order_id) { await admin.from("orders").update({ status: "refunded" }).eq("id", payment.order_id); await admin.from("tickets").update({ status: "refunded" }).eq("order_id", payment.order_id); }
+          if (payment.vendor_order_id) await admin.from("vendor_orders").update({ status: "refunded" }).eq("id", payment.vendor_order_id);
+          if (payment.vendor_enrollment_id) await admin.from("vendor_enrollments").update({ status: "refunded" }).eq("id", payment.vendor_enrollment_id);
+        }
+      }
+      await fetch(`${url}/functions/v1/dispatch-festival-notifications`, { method: "POST", headers: { Authorization: `Bearer ${serviceKey}`, apikey: serviceKey } });
+      return Response.json({ received: true, refund_status: mapped });
+    }
     if (event.event === "charge.failed") {
       const url = Deno.env.get("SUPABASE_URL")!;
       const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
@@ -73,6 +102,7 @@ Deno.serve(async (req: Request) => {
         ? await admin.rpc("finalize_vendor_product_order", { p_order_id: payment.vendor_order_id, p_reference: reference, p_amount_kobo: paidAmount, p_payload: paymentPayload })
         : await admin.rpc("finalize_paystack_order", { p_order_id: payment.order_id, p_reference: reference, p_amount_kobo: paidAmount, p_payload: paymentPayload });
     if (finalizeResult.error) return new Response("Could not finalize paid order", { status: 500 });
+    await fetch(`${url}/functions/v1/dispatch-festival-notifications`, { method: "POST", headers: { Authorization: `Bearer ${serviceKey}`, apikey: serviceKey } });
     return Response.json({ received: true });
   } catch (_error) {
     return new Response("Webhook processing error", { status: 500 });
