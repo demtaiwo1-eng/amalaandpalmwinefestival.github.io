@@ -60,3 +60,28 @@
 .music-extra .notice{margin:8px 0 0;font-size:10px}
 @media(max-width:850px){.news-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:560px){.news-grid{grid-template-columns:1fr}.news-art{min-height:155px}.nav-dropdown-menu{right:0}.music-player{right:10px;bottom:10px}.footer-dropdown{width:100%}}
+
+
+/* Official Instagram media-led festival front page */
+.hero-layout{position:relative;z-index:1;max-width:1240px;margin:0 auto;display:grid;grid-template-columns:minmax(0,1.04fr) minmax(340px,.86fr);gap:clamp(24px,5vw,64px);align-items:center}
+.hero-layout .hero-inner{max-width:680px}
+.hero-creative{min-width:0;padding:14px;border:1px solid #ffffff35;border-radius:26px;background:linear-gradient(145deg,#ffffff18,#ffffff08);box-shadow:0 28px 70px #1b090b55;backdrop-filter:blur(10px)}
+.hero-creative-top,.hero-creative-bottom{display:flex;align-items:center;justify-content:space-between;gap:10px;color:#ffe8c7;font-size:10px;font-weight:900;letter-spacing:.12em}
+.hero-creative-top{padding:3px 5px 12px}
+.hero-live-dot{width:8px;height:8px;border-radius:50%;background:#f2b544;box-shadow:0 0 0 5px #f2b54426}
+.hero-ig-mark{margin-left:auto;color:#ffd28a}
+.hero-creative-bottom{padding:11px 5px 2px;letter-spacing:.03em;text-transform:none}
+.hero-creative-bottom a{color:#ffd28a}
+.apf-instagram-embed{width:100%!important;max-width:100%!important;min-width:0!important;margin:0 auto!important;background:#fff!important;border:0!important;border-radius:14px!important;box-shadow:none!important}
+.apf-instagram-embed iframe{max-width:100%!important}
+.instagram-grid{grid-template-columns:repeat(2,minmax(0,1fr));align-items:start;gap:24px}
+.instagram-source-card{padding:13px;background:#fff;border-radius:22px}
+.instagram-card-head{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:4px 4px 12px}
+.instagram-card-head>a{font-size:11px;font-weight:850;color:var(--wine);white-space:nowrap}
+.instagram-card-foot{padding:11px 5px 3px;border-top:1px solid var(--line);font-size:11px;color:var(--muted);font-weight:700}
+.instagram-follow{white-space:nowrap;flex-shrink:0}
+.community-stories:not(:empty){margin-top:28px}
+.community-stories:empty{display:none}
+.community-stories .news-card{min-width:0}
+@media(max-width:900px){.hero-layout{grid-template-columns:1fr;max-width:720px}.hero-layout .hero-inner{max-width:100%}.hero-creative{max-width:600px;width:100%;margin:0 auto}.instagram-grid{grid-template-columns:1fr;max-width:640px;margin-left:auto;margin-right:auto}}
+@media(max-width:560px){.hero-layout{gap:28px}.hero-creative{padding:10px;border-radius:20px}.hero-creative-top,.hero-creative-bottom{font-size:9px}.instagram-source-card{padding:9px}.instagram-card-head{align-items:flex-start;flex-wrap:wrap}.instagram-follow{margin-top:16px}}
