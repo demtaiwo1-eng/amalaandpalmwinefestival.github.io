@@ -725,7 +725,7 @@ using (bucket_id='festival-vendor-media' and exists(
 create or replace function private.create_vendor_product_order(p_user_id uuid,p_vendor_id uuid,p_items jsonb)
 returns table(order_id uuid,total_kobo bigint)
 language plpgsql security definer set search_path=''
-as $$fn$
+as $fn$
 declare v_vendor public.vendors%rowtype; v_product public.vendor_products%rowtype; v_item jsonb; v_product_id uuid; v_quantity integer; v_total bigint:=0; v_order uuid;
 begin
   if jsonb_typeof(p_items)<>'array' or jsonb_array_length(p_items)<1 or jsonb_array_length(p_items)>20 then raise exception 'invalid_cart'; end if;
@@ -756,13 +756,13 @@ grant execute on function private.create_vendor_product_order(uuid,uuid,jsonb) t
 
 create or replace function public.create_vendor_product_order(p_user_id uuid,p_vendor_id uuid,p_items jsonb)
 returns table(order_id uuid,total_kobo bigint) language sql security invoker set search_path=''
-as $$fn$ select * from private.create_vendor_product_order(p_user_id,p_vendor_id,p_items) $fn$;
+as $fn$ select * from private.create_vendor_product_order(p_user_id,p_vendor_id,p_items) $fn$;
 revoke all on function public.create_vendor_product_order(uuid,uuid,jsonb) from public,anon,authenticated;
 grant execute on function public.create_vendor_product_order(uuid,uuid,jsonb) to service_role;
 
 create or replace function private.finalize_vendor_product_order(p_order_id uuid,p_reference text,p_amount_kobo bigint,p_payload jsonb)
 returns void language plpgsql security definer set search_path=''
-as $$fn$
+as $fn$
 declare v_order public.vendor_orders%rowtype;
 begin
   select * into v_order from public.vendor_orders where id=p_order_id for update;
@@ -779,13 +779,13 @@ revoke all on function private.finalize_vendor_product_order(uuid,text,bigint,js
 grant execute on function private.finalize_vendor_product_order(uuid,text,bigint,jsonb) to service_role;
 create or replace function public.finalize_vendor_product_order(p_order_id uuid,p_reference text,p_amount_kobo bigint,p_payload jsonb)
 returns void language sql security invoker set search_path=''
-as $$fn$ select private.finalize_vendor_product_order(p_order_id,p_reference,p_amount_kobo,p_payload) $fn$;
+as $fn$ select private.finalize_vendor_product_order(p_order_id,p_reference,p_amount_kobo,p_payload) $fn$;
 revoke all on function public.finalize_vendor_product_order(uuid,text,bigint,jsonb) from public,anon,authenticated;
 grant execute on function public.finalize_vendor_product_order(uuid,text,bigint,jsonb) to service_role;
 
 create or replace function private.cancel_vendor_product_order(p_order_id uuid)
 returns void language plpgsql security definer set search_path=''
-as $$fn$
+as $fn$
 begin
   update public.vendor_orders set status='cancelled' where id=p_order_id and status='pending';
   update public.payments set status='failed' where vendor_order_id=p_order_id and status='pending';
@@ -795,7 +795,7 @@ revoke all on function private.cancel_vendor_product_order(uuid) from public,ano
 grant execute on function private.cancel_vendor_product_order(uuid) to service_role;
 create or replace function public.cancel_vendor_product_order(p_order_id uuid)
 returns void language sql security invoker set search_path=''
-as $$fn$ select private.cancel_vendor_product_order(p_order_id) $fn$;
+as $fn$ select private.cancel_vendor_product_order(p_order_id) $fn$;
 revoke all on function public.cancel_vendor_product_order(uuid) from public,anon,authenticated;
 grant execute on function public.cancel_vendor_product_order(uuid) to service_role;
 
@@ -803,7 +803,7 @@ grant execute on function public.cancel_vendor_product_order(uuid) to service_ro
 -- Vendors can update fulfilment progress only for their own verified paid orders.
 create or replace function public.update_vendor_order_fulfillment(p_order_id uuid,p_status text,p_notes text default null)
 returns void language plpgsql security definer set search_path=''
-as $$fn$
+as $fn$
 begin
   if p_status not in ('preparing','ready_for_pickup','dispatched','completed') then raise exception 'invalid_fulfillment_status'; end if;
   update public.vendor_orders o set fulfillment_status=p_status,delivery_notes=left(coalesce(p_notes,''),1000)
@@ -890,7 +890,7 @@ create policy "customers and assigned vendors read booking enquiries" on public.
 create policy "vendors update own booking enquiry status" on public.vendor_booking_enquiries for update to authenticated using (exists(select 1 from public.vendors v where v.id=vendor_id and v.owner_user_id=auth.uid()) or private.current_role()='organizer') with check (exists(select 1 from public.vendors v where v.id=vendor_id and v.owner_user_id=auth.uid()) or private.current_role()='organizer');
 create or replace function private.create_vendor_product_order(p_user_id uuid,p_vendor_id uuid,p_items jsonb)
 returns table(order_id uuid,total_kobo bigint) language plpgsql security definer set search_path=''
-as $$fn$
+as $fn$
 declare v_vendor public.vendors%rowtype; v_product public.vendor_products%rowtype; v_item jsonb; v_product_id uuid; v_quantity integer; v_unit bigint; v_total bigint:=0; v_order uuid;
 begin
   if jsonb_typeof(p_items)<>'array' or jsonb_array_length(p_items)<1 or jsonb_array_length(p_items)>20 then raise exception 'invalid_cart'; end if;
@@ -920,6 +920,6 @@ revoke all on function private.create_vendor_product_order(uuid,uuid,jsonb) from
 grant execute on function private.create_vendor_product_order(uuid,uuid,jsonb) to service_role;
 create or replace function public.create_vendor_product_order(p_user_id uuid,p_vendor_id uuid,p_items jsonb)
 returns table(order_id uuid,total_kobo bigint) language sql security invoker set search_path=''
-as $$fn$ select * from private.create_vendor_product_order(p_user_id,p_vendor_id,p_items) $fn$;
+as $fn$ select * from private.create_vendor_product_order(p_user_id,p_vendor_id,p_items) $fn$;
 revoke all on function public.create_vendor_product_order(uuid,uuid,jsonb) from public,anon,authenticated;
 grant execute on function public.create_vendor_product_order(uuid,uuid,jsonb) to service_role;
