@@ -14,7 +14,9 @@ Deno.serve(async(req:Request)=>{
     const {data:{user},error:authError}=await userClient.auth.getUser();
     if(authError||!user)return Response.json({error:"invalid_session"},{status:401,headers:cors});
     const {data:profile}=await userClient.from("profiles").select("role").eq("id",user.id).single();
-    if(profile?.role!=="organizer")return Response.json({error:"organizer_permission_required"},{status:403,headers:cors});
+    const {data:member}=await userClient.from("festival_team_members").select("team_role,permissions,status").eq("user_id",user.id).maybeSingle();
+    const canScan=profile?.role==="organizer"||(member?.status==="active"&&(["owner","administrator"].includes(member.team_role)||(member.permissions||[]).includes("tickets.checkin")));
+    if(!canScan)return Response.json({error:"ticket_checkin_permission_required"},{status:403,headers:cors});
     const {ticket_token}=await req.json();
     if(typeof ticket_token!=="string")return Response.json({error:"invalid_qr"},{status:400,headers:cors});
     const [idPart,sigPart,...extra]=ticket_token.split(".");
