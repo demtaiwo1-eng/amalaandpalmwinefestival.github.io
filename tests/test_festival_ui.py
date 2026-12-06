@@ -34,7 +34,7 @@ try:
     cuisine_dropdown = driver.find_element(By.CSS_SELECTOR, ".cuisine-dropdown")
     driver.execute_script("arguments[0].open = true", cuisine_dropdown)
     assert len(driver.find_elements(By.CSS_SELECTOR, ".cuisine-grid .cuisine-card")) >= 6
-    driver.execute_script("arguments[0].open = false; arguments[1].open = false", nav_dropdown, cuisine_dropdown)
+    driver.execute_script("arguments[0].open = false; arguments[1].open = false; arguments[2].open = false", nav_dropdown, cuisine_dropdown, portal_dropdown)
     audio = driver.find_element(By.ID, "festivalAudio")
     assert driver.execute_script("return arguments[0].loop", audio)
     assert "Wale%20Waves" in audio.get_attribute("src")
