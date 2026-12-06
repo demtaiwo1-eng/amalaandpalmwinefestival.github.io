@@ -812,3 +812,35 @@ end;
 $fn$;
 revoke all on function public.update_vendor_order_fulfillment(uuid,text,text) from public,anon;
 grant execute on function public.update_vendor_order_fulfillment(uuid,text,text) to authenticated;
+
+
+-- Instagram-only editorial and marketing stories. Public visitors can read published
+-- stories; only the organizer can create, edit, publish or remove them.
+create table public.festival_stories (
+  id uuid primary key default gen_random_uuid(),
+  headline text not null check (char_length(headline) between 8 and 140),
+  summary text not null check (char_length(summary) between 20 and 360),
+  story_body text not null check (char_length(story_body) between 30 and 6000),
+  subject text not null check (char_length(subject) between 2 and 120),
+  category text not null default 'highlight' check (category in ('news','food','people','culture','music','vendor','highlight')),
+  instagram_permalink text not null check (instagram_permalink ~* '^https?://(www\\.)?instagram\\.com/'),
+  instagram_handle text,
+  cover_image_url text,
+  image_rights_confirmed boolean not null default false,
+  visual_analysis text,
+  marketing_angle text,
+  related_section text not null default 'experience' check (related_section in ('experience','cuisines','program','vendors','tickets','portals')),
+  is_published boolean not null default false,
+  published_at timestamptz,
+  created_by uuid not null references public.profiles(id),
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now(),
+  check (cover_image_url is null or image_rights_confirmed = true)
+);
+create index festival_stories_public_idx on public.festival_stories(is_published,published_at desc);
+alter table public.festival_stories enable row level security;
+create policy "published festival stories are public" on public.festival_stories
+  for select to anon,authenticated using (is_published=true or private.current_role()='organizer');
+create policy "organizers manage festival stories" on public.festival_stories
+  for all to authenticated using (private.current_role()='organizer')
+  with check (private.current_role()='organizer' and created_by=auth.uid());
