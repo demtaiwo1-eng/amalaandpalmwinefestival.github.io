@@ -1,4 +1,5 @@
 import time
+from pathlib import Path
 from selenium import webdriver
 from selenium.webdriver.common.by import By
 from selenium.webdriver.chrome.options import Options
@@ -41,6 +42,15 @@ try:
     assert driver.execute_script("return arguments[0].loop", audio)
     assert "Wale%20Waves" in audio.get_attribute("src")
     assert driver.find_element(By.ID, "musicButton").is_displayed()
+
+    # Marketing source and social import must remain Instagram-only.
+    app_source = Path("assets/app.js").read_text(encoding="utf-8")
+    oauth_callback = Path("supabase/functions/social-oauth-callback/index.ts").read_text(encoding="utf-8")
+    assert "Connect Instagram</button>" in app_source
+    assert "Connect Instagram / Facebook" not in app_source
+    assert '.eq("provider","instagram")' in app_source
+    assert 'provider:"instagram"' in oauth_callback
+    assert 'await save("facebook"' not in oauth_callback
 
     if not driver.execute_script("return !!window.APF"):
         print("Browser console:", driver.get_log("browser"))
