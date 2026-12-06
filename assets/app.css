@@ -224,3 +224,33 @@
 .apf-announcement-important{border-left-color:#b53a2d}
 .apf-announcement-offer{border-left-color:#2f7b54}
 #apfAnnouncementManager .apf-actions{align-items:center;flex-wrap:wrap}
+
+/* Hamburger navigation and event-planning marketplace entry */
+.festival-menu{margin-left:auto}
+.festival-menu>summary{gap:10px;min-width:112px;justify-content:center}
+.hamburger-icon{display:grid;gap:4px;width:18px}
+.hamburger-icon i{display:block;width:18px;height:2px;background:currentColor;border-radius:3px}
+.festival-menu .nav-dropdown-menu{width:min(370px,calc(100vw - 28px));max-height:min(78vh,680px);overflow:auto;padding:12px}
+.festival-menu .nav-dropdown-menu>a{padding:12px}
+.menu-marketplace{border:1px solid #eadbc9;border-radius:13px;background:#fff8ed;margin:5px 0;overflow:hidden}
+.menu-marketplace>summary{list-style:none;cursor:pointer;padding:14px;color:var(--wine);font-weight:900;display:grid;gap:5px}
+.menu-marketplace>summary::-webkit-details-marker{display:none}
+.menu-marketplace>summary small{font-size:10px;letter-spacing:.06em;color:#98613b;font-weight:800}
+.menu-marketplace[open]>summary{background:#f8e8d2}
+.menu-marketplace-content{padding:0 14px 14px}
+.menu-marketplace-content p{font-size:12px;line-height:1.65;color:var(--muted);margin:0 0 12px}
+.menu-marketplace-content>a{display:block;padding:10px 11px;margin-top:7px;border-radius:9px;background:white;color:var(--wine);font-size:11px;font-weight:850}
+.menu-marketplace-content>a.menu-marketplace-cta{background:var(--wine);color:white}
+@media(max-width:560px){.festival-menu{margin-left:auto}.festival-menu>summary{min-width:96px;padding:10px 13px}.festival-menu .nav-dropdown-menu{right:0}}
+/* Music player window controls */
+.music-player-main{gap:7px}
+.music-window-button{width:29px;height:29px;border:1px solid var(--line);border-radius:9px;background:#fff8ee;color:var(--wine);font-size:19px;line-height:1;font-weight:800}
+.music-window-button.music-close{font-size:20px}
+.music-player.music-minimized .music-extra{display:none}
+.music-player.music-minimized{width:auto;max-width:calc(100vw - 24px);padding:8px 10px}
+.music-player.music-minimized .music-copy span,.music-player.music-minimized .music-loop{display:none}
+.music-player.music-maximized{width:min(520px,calc(100vw - 28px));padding:16px}
+.music-player[hidden]{display:none!important}
+.music-reopen{display:none;position:fixed;right:18px;bottom:18px;z-index:40;border:0;border-radius:999px;padding:12px 17px;background:var(--wine);color:white;font-weight:900;box-shadow:0 12px 35px #29130f35}
+.music-reopen.visible{display:block}
+@media(max-width:560px){.music-player{right:10px;bottom:10px}.music-player.music-maximized{right:10px;bottom:10px}.music-reopen{right:10px;bottom:10px}}
