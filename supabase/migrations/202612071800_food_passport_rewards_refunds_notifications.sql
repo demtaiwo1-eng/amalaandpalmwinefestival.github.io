@@ -3,29 +3,36 @@ create table if not exists public.food_passport_stamps(id uuid primary key defau
 alter table public.food_passport_stamps enable row level security;
 revoke all on public.food_passport_stamps from anon,authenticated;
 grant select on public.food_passport_stamps to authenticated;
+drop policy if exists "guests read own passport stamps" on public.food_passport_stamps;
 create policy "guests read own passport stamps" on public.food_passport_stamps for select to authenticated using(user_id=(select auth.uid()) or private.has_permission('passport.manage'));
 
 create table if not exists public.loyalty_rewards(id uuid primary key default gen_random_uuid(),name text not null check(length(name) between 2 and 120),description text,points_cost bigint not null check(points_cost>0),stock_total integer,stock_redeemed integer not null default 0 check(stock_redeemed>=0),is_active boolean not null default false,starts_at timestamptz,ends_at timestamptz,created_at timestamptz not null default now(),check(stock_total is null or (stock_total>=0 and stock_redeemed<=stock_total)));
 alter table public.loyalty_rewards enable row level security;
 grant select on public.loyalty_rewards to anon,authenticated;
 grant insert,update,delete on public.loyalty_rewards to authenticated;
+drop policy if exists "public read active loyalty rewards" on public.loyalty_rewards;
 create policy "public read active loyalty rewards" on public.loyalty_rewards for select to anon,authenticated using((is_active=true and (starts_at is null or starts_at<=now()) and (ends_at is null or ends_at>now())) or private.has_permission('loyalty.manage'));
+drop policy if exists "organizers manage loyalty rewards" on public.loyalty_rewards;
 create policy "organizers manage loyalty rewards" on public.loyalty_rewards for all to authenticated using(private.has_permission('loyalty.manage')) with check(private.has_permission('loyalty.manage'));
 
 create table if not exists public.loyalty_redemptions(id uuid primary key default gen_random_uuid(),user_id uuid not null references public.profiles(id) on delete cascade,reward_id uuid not null references public.loyalty_rewards(id),points_cost bigint not null check(points_cost>0),status text not null default 'pending' check(status in ('pending','approved','fulfilled','rejected','cancelled')),fulfillment_note text,reviewed_by uuid references public.profiles(id) on delete set null,created_at timestamptz not null default now(),reviewed_at timestamptz,fulfilled_at timestamptz);
 alter table public.loyalty_redemptions enable row level security;
 grant select on public.loyalty_redemptions to authenticated;
+drop policy if exists "users read own reward redemptions" on public.loyalty_redemptions;
 create policy "users read own reward redemptions" on public.loyalty_redemptions for select to authenticated using(user_id=(select auth.uid()) or private.has_permission('loyalty.manage'));
 
 create table if not exists public.refund_requests(id uuid primary key default gen_random_uuid(),payment_id uuid not null references public.payments(id),user_id uuid not null references public.profiles(id),amount_kobo bigint not null check(amount_kobo>0),reason text not null check(length(reason) between 8 and 1500),status text not null default 'pending' check(status in ('pending','processing','processed','rejected','failed')),provider_refund_reference text,provider_payload jsonb,reviewed_by uuid references public.profiles(id),created_at timestamptz not null default now(),updated_at timestamptz not null default now(),processed_at timestamptz);
 alter table public.refund_requests enable row level security;
 grant select on public.refund_requests to authenticated;
+drop policy if exists "customers and finance read refund requests" on public.refund_requests;
 create policy "customers and finance read refund requests" on public.refund_requests for select to authenticated using(user_id=(select auth.uid()) or private.has_permission('finance.read'));
 
 create table if not exists public.festival_notifications(id uuid primary key default gen_random_uuid(),user_id uuid not null references public.profiles(id) on delete cascade,notification_type text not null,title text not null,body text not null,data jsonb not null default '{}'::jsonb,read_at timestamptz,email_status text not null default 'queued' check(email_status in ('queued','sent','failed','skipped')),email_error text,created_at timestamptz not null default now());
 alter table public.festival_notifications enable row level security;
 grant select,update on public.festival_notifications to authenticated;
+drop policy if exists "users read own notifications" on public.festival_notifications;
 create policy "users read own notifications" on public.festival_notifications for select to authenticated using(user_id=(select auth.uid()));
+drop policy if exists "users mark own notifications read" on public.festival_notifications;
 create policy "users mark own notifications read" on public.festival_notifications for update to authenticated using(user_id=(select auth.uid())) with check(user_id=(select auth.uid()));
 
 alter table public.loyalty_transactions drop constraint if exists loyalty_transactions_source_type_check;
@@ -106,6 +113,7 @@ begin
 end $$;
 revoke all on function private.notify_successful_payment() from public,anon,authenticated;
 drop trigger if exists notify_successful_payment on public.payments;
+drop trigger if exists notify_successful_payment on public.payments;
 create trigger notify_successful_payment after update of status on public.payments for each row execute function private.notify_successful_payment();
 
 create or replace function private.notify_refund_status() returns trigger language plpgsql security definer set search_path='' as $$
@@ -115,4 +123,5 @@ begin
  end if; return new;
 end $$;
 revoke all on function private.notify_refund_status() from public,anon,authenticated;
+drop trigger if exists notify_refund_status on public.refund_requests;
 create trigger notify_refund_status after update of status on public.refund_requests for each row execute function private.notify_refund_status();
