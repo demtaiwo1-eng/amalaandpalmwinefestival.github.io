@@ -1631,3 +1631,11 @@ revoke all on function public.tip_festival_performer(uuid,bigint,text) from publ
 grant execute on function public.tip_festival_performer(uuid,bigint,text) to authenticated;
 
 create policy "vendor owners read their wallet payments" on public.festival_wallet_payments for select to authenticated using(exists(select 1 from public.vendors v where v.id=vendor_id and v.owner_user_id=auth.uid()) or private.has_permission('finance.read') or private.has_permission('finance.refund'));
+
+-- Keep encrypted social credentials and short-lived OAuth state server-only.
+-- The SECURITY DEFINER RPCs owned by postgres remain the only intended access path.
+alter table private.social_tokens enable row level security;
+alter table private.oauth_states enable row level security;
+
+revoke all on table private.social_tokens from public, anon, authenticated, service_role;
+revoke all on table private.oauth_states from public, anon, authenticated, service_role;
