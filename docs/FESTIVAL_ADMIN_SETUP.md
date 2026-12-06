@@ -2,6 +2,15 @@
 
 The public site and the dedicated Supabase project are connected. The festival database is isolated from the user's other applications.
 
+## Activation hold
+
+Festival activation is intentionally on hold. The following backend flags must remain unset or false:
+- `FESTIVAL_CHECKOUTS_ENABLED`
+- `FESTIVAL_REFUNDS_ENABLED`
+- `FESTIVAL_EMAIL_DELIVERY_ENABLED`
+
+The checkout, refund and email Edge Functions reject requests while their respective flags are disabled. Do not create live payment or refund transactions, send outbound email, or connect production social accounts during this hold. Continue development and safe browser/source tests only.
+
 ## Owner account activation
 
 The first Festival Owner email has not yet been supplied, so no account has been granted administrator access.
@@ -44,7 +53,7 @@ The portal also includes event and ticket setup, vendor package management, vend
 
 ## Payment and QR configuration
 
-The payment Edge Functions are deployed. Before live payments can succeed, configure the Paystack secret in Supabase Edge Function secrets:
+The payment Edge Functions are deployed with server-side activation guards. Do not enable checkout while the activation hold is in place. Only after explicit owner approval should the checkout flag be enabled and the Paystack secret configured:
 
 - `PAYSTACK_SECRET_KEY`
 - `APP_ORIGIN=https://demtaiwo1-eng.github.io`
