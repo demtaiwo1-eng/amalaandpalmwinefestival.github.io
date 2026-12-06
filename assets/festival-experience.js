@@ -13,6 +13,7 @@
   function initMusic() {
     const audio = $("festivalAudio");
     const play = $("musicButton");
+    const stop = $("musicStop");
     const label = $("musicLabel");
     const extra = $("musicExtra");
     const expand = $("musicExpand");
@@ -34,6 +35,14 @@
         try { await audio.play(); }
         catch { label.textContent = "Music unavailable — tap to retry"; }
       } else audio.pause();
+    });
+    if (stop) stop.addEventListener("click", () => {
+      audio.pause();
+      try { audio.currentTime = 0; } catch { /* Metadata may not have loaded yet. */ }
+      setPlaying(false);
+      if (label) label.textContent = "Wale Waves · Stopped · Repeat on";
+      if (current) current.textContent = "0:00";
+      if (seek) seek.value = "0";
     });
     audio.addEventListener("play", () => setPlaying(true));
     audio.addEventListener("pause", () => setPlaying(false));
