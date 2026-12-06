@@ -115,6 +115,13 @@ try:
     assert 'apfTeamInviteForm' in app_source and 'apfCentralPromotions' in app_source
     assert 'vendors.review' in app_source and 'promotions.manage' in app_source
     assert 'function guestPortal' in app_source and 'function vendorPortal' in app_source and 'function organizerPortal' in app_source
+    assert "festival_wallets" in app_source and "festival_wallet_topups" in app_source
+    assert "festival-wallet-receipts" in app_source and "review_festival_wallet_topup" in app_source
+    assert "apfWalletTopupForm" in app_source and "apfWalletReceivingForm" in app_source
+    wallet_migration = Path("supabase/migrations/202612071805_festival_wallet_manual_topups.sql").read_text(encoding="utf-8")
+    assert "private.review_festival_wallet_topup" in wallet_migration and "finance.refund" in wallet_migration
+    assert "festival_wallet_ledger" in wallet_migration and "balance_kobo" in wallet_migration
+    assert 'href="#vendors">Open food marketplace' not in Path("index.html").read_text(encoding="utf-8")
     assert 'items:vendor_order_items(quantity,unit_price_kobo,line_total_kobo,product:vendor_products(name))' in app_source
     assert 'vendor:vendors(business_name)' in app_source
     assert 'Order #' in app_source and 'Fulfilment:' in app_source
