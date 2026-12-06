@@ -36,6 +36,7 @@ try:
     vendor_category = wait.until(EC.presence_of_element_located((By.CSS_SELECTOR, "#vendorForm select")))
     categories = [option.text for option in vendor_category.find_elements(By.TAG_NAME, "option")]
     assert "Nigerian cuisine" in categories and "West African cuisine" in categories
+    driver.execute_script("closePortal()")
 
     auth = wait.until(EC.element_to_be_clickable((By.ID, "apfNavAuth")))
     auth.click()
