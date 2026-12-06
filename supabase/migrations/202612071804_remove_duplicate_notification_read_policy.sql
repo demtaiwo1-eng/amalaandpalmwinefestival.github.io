@@ -1,0 +1,1 @@
+drop policy if exists "users read and mark own notifications" on public.festival_notifications;
