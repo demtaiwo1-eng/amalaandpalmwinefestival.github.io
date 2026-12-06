@@ -1,0 +1,25 @@
+{
+  "name": "Amala & Palmwine Festival",
+  "short_name": "Amala Festival",
+  "description": "Festival news, African cuisine discovery, participant portals and event experiences.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#fffdf8",
+  "theme_color": "#70291d",
+  "icons": [
+    {
+      "src": "assets/pwa-192.svg",
+      "sizes": "192x192",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "assets/pwa-512.svg",
+      "sizes": "512x512",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}
