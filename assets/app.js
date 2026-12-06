@@ -134,12 +134,12 @@
     if(e.target.id==="vendorForm"){
       e.preventDefault();e.stopImmediatePropagation();
       if(!needBackend())return;if(!currentUser){openAuth("signup");return;}
-      const form=e.target,fields=form.querySelectorAll("input,select,textarea"),name=fields[0].value.trim(),category=fields[1].value,email=fields[2].value.trim(),handle=fields[3].value.trim(),description=fields[4].value.trim();
+      const form=e.target,fields=form.elements,name=fields.namedItem("business_name").value.trim(),category=fields.namedItem("category").value,email=fields.namedItem("contact_email").value.trim(),phone=fields.namedItem("contact_phone").value.trim(),handle=fields.namedItem("instagram_handle").value.trim(),description=fields.namedItem("description").value.trim();
       const btn=form.querySelector('button[type="submit"]');btn.disabled=true;
       try{
-        const {data:vendor,error}=await client.from("vendors").insert({owner_user_id:currentUser.id,business_name:name,slug:slugify(name)+"-"+crypto.randomUUID().slice(0,6),category,contact_email:email,instagram_handle:handle,description}).select("id").single();
+        const {data:vendor,error}=await client.from("vendors").insert({owner_user_id:currentUser.id,business_name:name,slug:slugify(name)+"-"+crypto.randomUUID().slice(0,6),category,contact_email:email,contact_phone:phone,instagram_handle:handle,description}).select("id").single();
         if(error)throw error;
-        const files=fields[5].files||[];
+        const files=fields.namedItem("media").files||[];
         for(const file of files){
           const path=currentUser.id+"/"+vendor.id+"/"+Date.now()+"-"+file.name.replace(/[^a-zA-Z0-9._-]/g,"_");
           const {error:uploadError}=await client.storage.from("festival-vendor-media").upload(path,file,{contentType:file.type,upsert:false});
@@ -147,7 +147,7 @@
           const {error:mediaError}=await client.from("vendor_media").insert({vendor_id:vendor.id,media_type:file.type.startsWith("video/")?"video":"image",storage_path:path,caption:description,moderation_status:"pending"});
           if(mediaError)throw mediaError;
         }
-        message($("vendorResult"),"Vendor application saved. Your shop will become active after organizer approval.");
+        message($("vendorResult"),"Vendor / exhibitor application submitted. The festival team will review your details before approval.");
       }catch(err){message($("vendorResult"),err.message||"Vendor application failed.",true);}
       finally{btn.disabled=false;}
     }
