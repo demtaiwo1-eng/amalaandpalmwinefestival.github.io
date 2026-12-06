@@ -194,6 +194,7 @@ create table public.payments (
   id uuid primary key default gen_random_uuid(),
   order_id uuid references public.orders(id) on delete cascade,
   vendor_enrollment_id uuid references public.vendor_enrollments(id) on delete cascade,
+  vendor_order_id uuid references public.vendor_orders(id) on delete cascade,
   user_id uuid not null references public.profiles(id),
   provider text not null default 'paystack',
   provider_reference text unique,
@@ -204,7 +205,7 @@ create table public.payments (
   paid_at timestamptz,
   provider_payload jsonb,
   created_at timestamptz not null default now(),
-  check ((order_id is not null)::integer + (vendor_enrollment_id is not null)::integer = 1)
+  check ((order_id is not null)::integer + (vendor_enrollment_id is not null)::integer + (vendor_order_id is not null)::integer = 1)
 );
 
 create table public.tickets (
@@ -707,3 +708,82 @@ using (bucket_id='festival-vendor-media' and exists(
   select 1 from public.vendor_media m join public.vendors v on v.id=m.vendor_id
   where m.storage_path=name and m.moderation_status='approved' and v.status='approved'
 ));
+
+
+-- Server-only vendor product checkout. Prices are read from approved products under row locks.
+create or replace function private.create_vendor_product_order(p_user_id uuid,p_vendor_id uuid,p_items jsonb)
+returns table(order_id uuid,total_kobo bigint)
+language plpgsql security definer set search_path=''
+as $fn$
+declare v_vendor public.vendors%rowtype; v_product public.vendor_products%rowtype; v_item jsonb; v_product_id uuid; v_quantity integer; v_total bigint:=0; v_order uuid;
+begin
+  if jsonb_typeof(p_items)<>'array' or jsonb_array_length(p_items)<1 or jsonb_array_length(p_items)>20 then raise exception 'invalid_cart'; end if;
+  select * into v_vendor from public.vendors where id=p_vendor_id and status='approved' for update;
+  if not found then raise exception 'vendor_unavailable'; end if;
+  for v_item in select value from jsonb_array_elements(p_items) loop
+    begin v_product_id:=(v_item->>'product_id')::uuid; v_quantity:=(v_item->>'quantity')::integer;
+    exception when others then raise exception 'invalid_cart_item'; end;
+    if v_quantity<1 or v_quantity>100 then raise exception 'invalid_quantity'; end if;
+    select * into v_product from public.vendor_products where id=v_product_id and vendor_id=p_vendor_id and is_available=true for update;
+    if not found then raise exception 'product_unavailable'; end if;
+    v_total:=v_total+(v_product.price_kobo*v_quantity);
+  end loop;
+  if v_total<1 then raise exception 'invalid_order_total'; end if;
+  insert into public.vendor_orders(vendor_id,customer_user_id,status,total_kobo,currency)
+  values(p_vendor_id,p_user_id,'pending',v_total,'NGN') returning id into v_order;
+  for v_item in select value from jsonb_array_elements(p_items) loop
+    v_product_id:=(v_item->>'product_id')::uuid; v_quantity:=(v_item->>'quantity')::integer;
+    select * into v_product from public.vendor_products where id=v_product_id and vendor_id=p_vendor_id and is_available=true;
+    insert into public.vendor_order_items(vendor_order_id,product_id,quantity,unit_price_kobo,line_total_kobo)
+    values(v_order,v_product.id,v_quantity,v_product.price_kobo,v_product.price_kobo*v_quantity);
+  end loop;
+  return query select v_order,v_total;
+end;
+$fn$;
+revoke all on function private.create_vendor_product_order(uuid,uuid,jsonb) from public,anon,authenticated;
+grant execute on function private.create_vendor_product_order(uuid,uuid,jsonb) to service_role;
+
+create or replace function public.create_vendor_product_order(p_user_id uuid,p_vendor_id uuid,p_items jsonb)
+returns table(order_id uuid,total_kobo bigint) language sql security invoker set search_path=''
+as $fn$ select * from private.create_vendor_product_order(p_user_id,p_vendor_id,p_items) $fn$;
+revoke all on function public.create_vendor_product_order(uuid,uuid,jsonb) from public,anon,authenticated;
+grant execute on function public.create_vendor_product_order(uuid,uuid,jsonb) to service_role;
+
+create or replace function private.finalize_vendor_product_order(p_order_id uuid,p_reference text,p_amount_kobo bigint,p_payload jsonb)
+returns void language plpgsql security definer set search_path=''
+as $fn$
+declare v_order public.vendor_orders%rowtype;
+begin
+  select * into v_order from public.vendor_orders where id=p_order_id for update;
+  if not found then raise exception 'vendor_order_not_found'; end if;
+  if v_order.status='paid' then return; end if;
+  if v_order.status<>'pending' or v_order.total_kobo<>p_amount_kobo then raise exception 'vendor_order_amount_mismatch'; end if;
+  update public.payments set status='succeeded',paid_at=now(),provider_payload=p_payload
+  where vendor_order_id=p_order_id and provider_reference=p_reference and status='pending';
+  if not found then raise exception 'vendor_order_payment_reference_not_found'; end if;
+  update public.vendor_orders set status='paid',paid_at=now() where id=p_order_id;
+end;
+$fn$;
+revoke all on function private.finalize_vendor_product_order(uuid,text,bigint,jsonb) from public,anon,authenticated;
+grant execute on function private.finalize_vendor_product_order(uuid,text,bigint,jsonb) to service_role;
+create or replace function public.finalize_vendor_product_order(p_order_id uuid,p_reference text,p_amount_kobo bigint,p_payload jsonb)
+returns void language sql security invoker set search_path=''
+as $fn$ select private.finalize_vendor_product_order(p_order_id,p_reference,p_amount_kobo,p_payload) $fn$;
+revoke all on function public.finalize_vendor_product_order(uuid,text,bigint,jsonb) from public,anon,authenticated;
+grant execute on function public.finalize_vendor_product_order(uuid,text,bigint,jsonb) to service_role;
+
+create or replace function private.cancel_vendor_product_order(p_order_id uuid)
+returns void language plpgsql security definer set search_path=''
+as $fn$
+begin
+  update public.vendor_orders set status='cancelled' where id=p_order_id and status='pending';
+  update public.payments set status='failed' where vendor_order_id=p_order_id and status='pending';
+end;
+$fn$;
+revoke all on function private.cancel_vendor_product_order(uuid) from public,anon,authenticated;
+grant execute on function private.cancel_vendor_product_order(uuid) to service_role;
+create or replace function public.cancel_vendor_product_order(p_order_id uuid)
+returns void language sql security invoker set search_path=''
+as $fn$ select private.cancel_vendor_product_order(p_order_id) $fn$;
+revoke all on function public.cancel_vendor_product_order(uuid) from public,anon,authenticated;
+grant execute on function public.cancel_vendor_product_order(uuid) to service_role;
