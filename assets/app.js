@@ -269,6 +269,37 @@
       walletHtml="<section class='apf-live-card'><h3>Festival Wallet</h3><p class='apf-muted'>The wallet database migration is awaiting installation. Your other guest account features remain available.</p></section>";
     }
     panel.insertAdjacentHTML("beforeend",walletHtml);
+    if(fw.data){
+      const [approvedVendors,approvedActs]=await Promise.all([
+        client.from("vendors").select("id,business_name").eq("status","approved").order("business_name"),
+        client.from("performer_applications").select("id,act_name").eq("status","approved").order("act_name")
+      ]);
+      const circulation=document.createElement("section");circulation.className="apf-live-card";circulation.id="apfWalletSpend";
+      circulation.innerHTML=\`<span class="tag">Spend your festival credits</span><h3>One wallet, many ways to enjoy the festival</h3>
+      <p class="apf-muted">Your wallet is funded only after the finance team confirms your bank transfer. Once credited, you can pay participating food and drink stalls with a one-time QR code, or send a tip to an approved performer. Each completed payment is recorded against the guest and the recipient account.</p>
+      <div class="apf-live-card"><h4>Pay a vendor at the stall</h4><p class="apf-muted">Agree the total with the vendor, choose the stall and amount, then show the QR code to the vendor to scan. The code expires after five minutes and can be used once.</p>
+      <form id="apfWalletPayForm" class="form-grid"><div class="field"><label>Vendor stall</label><select name="vendor_id" required>\${(approvedVendors.data||[]).map(v=>\`<option value="\${esc(v.id)}">\${esc(v.business_name)}</option>\`).join("")}</select></div><div class="field"><label>Amount (NGN)</label><input name="amount" type="number" min="1" step=".01" required></div><div class="field full"><button class="btn" \${approvedVendors.data?.length?"":"disabled"}>Create payment QR</button></div></form><div id="apfWalletPayQr" aria-live="polite"></div></div>
+      <div class="apf-live-card"><h4>Tip a performer</h4><p class="apf-muted">Choose an approved act, enter your tip and confirm. The amount is deducted from your wallet and appears in the performer's festival balance and tip history.</p>
+      <form id="apfArtistTipForm" class="form-grid"><div class="field"><label>Performer / act</label><select name="performer_id" required>\${(approvedActs.data||[]).map(a=>\`<option value="\${esc(a.id)}">\${esc(a.act_name)}</option>\`).join("")}</select></div><div class="field"><label>Tip amount (NGN)</label><input name="amount" type="number" min="1" step=".01" required></div><div class="field full"><label>Message (optional)</label><input name="message" maxlength="300" placeholder="Thank you for the performance"></div><div class="field full"><button class="btn" \${approvedActs.data?.length?"":"disabled"}>Send performer tip</button><p id="apfArtistTipMessage" class="apf-message"></p></div></form></div>\`;
+      panel.append(circulation);
+      $("apfWalletPayForm")?.addEventListener("submit",async e=>{
+        e.preventDefault();const form=e.currentTarget,fd=new FormData(form),amount=Math.round(Number(fd.get("amount"))*100),button=form.querySelector("button"),target=$("apfWalletPayQr");
+        if(!Number.isSafeInteger(amount)||amount<100){message(target,"Enter a valid payment amount.",true);return;}
+        button.disabled=true;
+        const {data,error}=await client.rpc("create_festival_wallet_payment",{p_vendor_id:String(fd.get("vendor_id")),p_amount_kobo:amount});
+        if(error){message(target,error.message,true);button.disabled=false;return;}
+        target.innerHTML='<p class="apf-message">Payment QR ready. Ask the selected vendor to scan it within five minutes.</p><div id="apfWalletPaymentQrCode" class="apf-ticket-qr"></div><p class="apf-muted">One-time payment token. Do not share it with anyone except the stall you selected.</p>';
+        if(window.QRCode)new QRCode($("apfWalletPaymentQrCode"),{text:data,width:190,height:190});else $("apfWalletPaymentQrCode").textContent=data;
+        button.disabled=false;
+      });
+      $("apfArtistTipForm")?.addEventListener("submit",async e=>{
+        e.preventDefault();const form=e.currentTarget,fd=new FormData(form),amount=Math.round(Number(fd.get("amount"))*100),button=form.querySelector("button");
+        if(!Number.isSafeInteger(amount)||amount<100){message($("apfArtistTipMessage"),"Enter a valid tip amount.",true);return;}
+        button.disabled=true;const {data,error}=await client.rpc("tip_festival_performer",{p_performer_application_id:String(fd.get("performer_id")),p_amount_kobo:amount,p_message:String(fd.get("message")||"").trim()||null});
+        message($("apfArtistTipMessage"),error?.message||("Tip sent successfully. Reference: "+data),!!error);
+        if(!error){form.reset();window.openPortal("guest");}else button.disabled=false;
+      });
+    }
     $("apfWalletTopupForm")?.addEventListener("submit",async e=>{
       e.preventDefault();const form=e.currentTarget,fd=new FormData(form),file=fd.get("receipt"),btn=form.querySelector("button");
       if(!file||!file.size){message($("apfWalletTopupMessage"),"Choose your bank receipt.",true);return;}
