@@ -125,10 +125,10 @@ try:
     assert "performerWalletPortal" in app_source and "festival_wallet_artist_tips" in app_source
     circulation_migration = Path("supabase/migrations/202612072030_festival_wallet_circulation.sql").read_text(encoding="utf-8")
     assert "private.tip_festival_performer" in circulation_migration
+    wallet_migration = Path("supabase/migrations/202612071805_festival_wallet_manual_topups.sql").read_text(encoding="utf-8")
     assert "private.redeem_festival_wallet_payment" in wallet_migration
     assert "vendor owners read their wallet payments" in circulation_migration
     assert "apfWalletTopupForm" in app_source and "apfWalletReceivingForm" in app_source
-    wallet_migration = Path("supabase/migrations/202612071805_festival_wallet_manual_topups.sql").read_text(encoding="utf-8")
     assert "private.review_festival_wallet_topup" in wallet_migration and "finance.refund" in wallet_migration
     assert "festival_wallet_ledger" in wallet_migration and "balance_kobo" in wallet_migration
     assert 'href="#vendors">Open food marketplace' not in Path("index.html").read_text(encoding="utf-8")
@@ -137,6 +137,17 @@ try:
     style_source = Path("assets/app.css").read_text(encoding="utf-8")
     assert 'class="partner-marquee"' in home_source
     assert "Eko Tourism Foundation" in home_source and "OFFICIAL ENDORSEMENT" in home_source
+    assert 'href="./manifest.webmanifest"' in home_source
+    assert 'assets/pwa.js' in home_source
+    assert 'raw.githubusercontent.com/demtaiwo1-eng/Winning-game-/main/eventsss123/eventsss-main/apps/web/public/audio/Here%20we%20are-1%20-Wale%20Waves_ESS_Wedding.mp3' in home_source
+    manifest = __import__("json").loads(Path("manifest.webmanifest").read_text(encoding="utf-8"))
+    assert manifest["display"] in ("standalone", "minimal-ui")
+    assert manifest["start_url"] == "./"
+    assert Path("sw.js").exists() and Path("assets/pwa.js").exists()
+    assert "navigator.serviceWorker.register" in Path("assets/pwa.js").read_text(encoding="utf-8")
+    assert "finance.refund" in wallet_migration
+    assert "private.review_festival_wallet_topup" in wallet_migration
+    assert "review_festival_wallet_topup" in app_source
     assert "partner-showcase-scroll" in style_source and "prefers-reduced-motion:reduce" in style_source
     assert "vendorPortalLink" in marketplace_source and 'window.openPortal("vendor")' in marketplace_source
     assert 'items:vendor_order_items(quantity,unit_price_kobo,line_total_kobo,product:vendor_products(name))' in app_source
