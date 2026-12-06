@@ -351,3 +351,13 @@ body.marketplace-open{overflow:hidden;}
 .apf-wallet-bank-list .apf-live-card{margin:0;background:var(--cream,#fbf5eb)}
 .apf-festival-wallet .form-grid{margin-top:16px}
 .apf-festival-wallet input[type=file]{max-width:100%}
+
+
+/* Keep the Instagram feature panel the same footprint as the story panel beside it. */
+@media(min-width:901px){
+  .hero-layout{grid-template-columns:repeat(2,minmax(0,1fr));align-items:stretch}
+  .hero-layout>.hero-inner,.hero-layout>.hero-creative{width:100%;max-width:none;min-width:0;box-sizing:border-box}
+  .hero-layout>.hero-creative{overflow:hidden;align-self:stretch}
+  .hero-layout>.hero-creative>.apf-instagram-embed{width:100%!important;max-width:100%!important;min-width:0!important;overflow:hidden}
+  .hero-layout>.hero-creative .apf-instagram-embed iframe{width:100%!important;max-width:100%!important}
+}
