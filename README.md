@@ -101,3 +101,8 @@ The landing page uses Instagram's official embed script for the official festiva
 - The migration creates a booking-enquiry table with customer/vendor/organizer access rules. The browser-side booking form is activated after the migration and Supabase connection are in place.
 - Public directory businesses have direct WhatsApp enquiry links because they have not yet created festival vendor accounts. Their availability, prices, discounts and booking terms must be confirmed directly.
 - Apply \`supabase/migrations/202612070001_marketplace_bookings.sql\` to an existing festival Supabase project. The same SQL is appended to \`supabase/schema.sql\` for fresh setup. Until applied, live sale pricing and booking enquiries are not active.
+
+
+## Festival overview and expanded Lagos marketplace
+
+The landing page now has a Festival at a Glance overview and an expanded public discovery directory. Public listings cover Nigerian restaurants and caterers, small-chops/grills, palm-wine and other refreshments, bakeries/desserts, juice makers and event food suppliers across Lagos Mainland and Island locations. Listings are prospects, not confirmed festival exhibitors, sponsors or endorsed partners. Their menu highlights are not a substitute for a current vendor quotation. Prices are shown only where a dated public menu was found (for example, Beccah's Kitchen menu updated November 2026); all other prices and festival discounts must be confirmed directly. Sources used for discovery include OwambePros, Celevend, TrustAm, BusyBuddies, BukaFinder and individual public business profiles. Contact details and locations should be reconfirmed before booking.
