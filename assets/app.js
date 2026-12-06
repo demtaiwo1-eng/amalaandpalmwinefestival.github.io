@@ -249,7 +249,7 @@
     const panel=$("portalContent");
     const {data:tickets,error}=await client.from("tickets").select("id,ticket_number,status,event_id,created_at").eq("user_id",currentUser.id).order("created_at",{ascending:false});
     if(error)throw error;
-    const {data:shopOrders, error:shopOrderError}=await client.from("vendor_orders").select("id,status,total_kobo,fulfillment_status,delivery_notes,created_at").eq("customer_user_id",currentUser.id).order("created_at",{ascending:false}).limit(30);
+    const {data:shopOrders, error:shopOrderError}=await client.from("vendor_orders").select("id,status,total_kobo,currency,fulfillment_status,delivery_notes,created_at,vendor:vendors(business_name),items:vendor_order_items(quantity,unit_price_kobo,line_total_kobo,product:vendor_products(name))").eq("customer_user_id",currentUser.id).order("created_at",{ascending:false}).limit(30);
     if(shopOrderError)throw shopOrderError;
     const list=tickets||[];
     panel.innerHTML+='<div class="apf-live-card"><h3>Your festival tickets</h3><div id="apfGuestTickets">'+(list.length?list.map(t=>`<div class="apf-live-card"><strong>${esc(t.ticket_number)}</strong> · ${esc(t.status)} <button class="apf-actions" data-qr-ticket="${t.id}">Show QR</button><div id="qr-${t.id}"></div></div>`).join(""):"<p class='apf-muted'>No paid tickets yet. Your tickets appear here after payment confirmation.</p>")+'</div></div>';
@@ -260,7 +260,10 @@
       if(window.QRCode)new QRCode(target.querySelector(".apf-ticket-qr"),{text:data.qr_payload,width:160,height:160});
       else target.querySelector(".apf-ticket-qr").textContent=data.qr_payload;
     }));
-    const orderRows=(shopOrders||[]).map(order=>'<div class="apf-actions"><strong>'+money(order.total_kobo)+'</strong><span class="tag">'+esc(order.status)+'</span><span>'+esc(order.fulfillment_status||"awaiting_fulfillment")+'</span><span class="apf-muted">'+esc(order.delivery_notes||"No vendor update yet")+'</span></div>').join("");
+    const orderRows=(shopOrders||[]).map(order=>{
+      const items=(order.items||[]).map(item=>'<li>'+esc(item.quantity)+' × '+esc(item.product?.name||"Festival menu item")+' · '+money(item.line_total_kobo)+'</li>').join("");
+      return '<article class="apf-live-card apf-order-row"><div class="apf-actions"><strong>'+esc(order.vendor?.business_name||"Festival vendor")+'</strong><span class="tag">'+esc(order.status)+'</span><strong>'+money(order.total_kobo)+'</strong></div><p class="apf-muted">Order #'+esc(String(order.id).slice(0,8).toUpperCase())+' · '+new Date(order.created_at).toLocaleString()+'</p>'+(items?'<ul class="apf-order-items">'+items+'</ul>':'<p class="apf-muted">Order items are being prepared.</p>')+'<p><strong>Fulfilment:</strong> '+esc((order.fulfillment_status||"awaiting_fulfillment").replaceAll("_"," "))+'</p><p class="apf-muted">'+esc(order.delivery_notes||"The vendor has not posted an update yet.")+'</p></article>';
+    }).join("");
     panel.insertAdjacentHTML("beforeend",'<div class="apf-live-card"><h3>Your marketplace orders</h3>'+(orderRows||"<p class='apf-muted'>No marketplace purchases yet.</p>")+'</div>');
     const [wallet,plans,reviewable]=await Promise.all([
       client.from("loyalty_wallets").select("points_balance").eq("user_id",currentUser.id).maybeSingle(),
