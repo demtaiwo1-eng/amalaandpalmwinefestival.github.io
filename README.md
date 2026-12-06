@@ -77,3 +77,12 @@ Expected GitHub Pages project URL: `https://demtaiwo1-eng.github.io/amalaandpalm
 - Add social content publishing only after required Meta app review and permissions.
 - Run live browser tests and payment/QR end-to-end tests against the connected production backend.
 - Add official festival artwork, the approved theme song and final Instagram-derived brand refinements.
+
+### Festival journal, Instagram curation and soundtrack
+
+- The landing page includes editorial news/highlight cards. Published stories are read from `festival_stories` and link back to their original Instagram post or Reel.
+- Organizers can curate Instagram-only stories and record private creative reviews (subject, composition, colour, typography, hook and an original festival marketing adaptation) from the organizer portal.
+- Reused cover images require an explicit rights confirmation. Visual analysis notes are stored in the organizer-only `instagram_creative_reviews` table.
+- The Wale Waves player follows the compact EPHINTA playback pattern: explicit user-initiated playback, pause/resume, volume and seeking. The selected EPHINTA Wale Waves track repeats continuously; browsers may block autoplay until the visitor presses Play.
+- The public editorial cards remain as a fallback until the Supabase schema is applied and the organizer publishes Instagram-sourced stories.
+
