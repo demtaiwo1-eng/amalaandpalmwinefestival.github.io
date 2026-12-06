@@ -19,6 +19,9 @@ try:
     wait.until(EC.presence_of_element_located((By.CSS_SELECTOR, ".hero h1")))
     assert "Amala" in driver.title
     assert driver.find_element(By.ID, "experience").is_displayed()
+    cuisines = driver.find_element(By.ID, "cuisines")
+    assert cuisines.is_displayed()
+    assert "Nigeria" in cuisines.text and "Ghana" in cuisines.text and "East Africa" in cuisines.text
     assert driver.find_element(By.ID, "program").is_displayed()
     assert driver.find_element(By.ID, "vendors").is_displayed()
     assert driver.find_element(By.ID, "tickets").is_displayed()
@@ -27,6 +30,11 @@ try:
     if not driver.execute_script("return !!window.APF"):
         print("Browser console:", driver.get_log("browser"))
         raise AssertionError("Festival app.js did not initialize")
+
+    driver.find_element(By.CSS_SELECTOR, "button[onclick=\"openPortal('vendor')\"]").click()
+    vendor_category = wait.until(EC.presence_of_element_located((By.CSS_SELECTOR, "#vendorForm select")))
+    categories = [option.text for option in vendor_category.find_elements(By.TAG_NAME, "option")]
+    assert "Nigerian cuisine" in categories and "West African cuisine" in categories
 
     auth = wait.until(EC.element_to_be_clickable((By.ID, "apfNavAuth")))
     auth.click()
