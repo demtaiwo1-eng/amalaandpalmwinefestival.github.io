@@ -361,3 +361,17 @@ body.marketplace-open{overflow:hidden;}
   .hero-layout>.hero-creative>.apf-instagram-embed{width:100%!important;max-width:100%!important;min-width:0!important;overflow:hidden}
   .hero-layout>.hero-creative .apf-instagram-embed iframe{width:100%!important;max-width:100%!important}
 }
+
+
+/* Mobile-first usability refinements */
+.hero-layout{grid-template-columns:minmax(0,1fr) minmax(0,1fr);align-items:stretch}
+.hero-layout>.hero-inner,.hero-layout>.hero-creative{width:100%;min-width:0;max-width:none}
+.hero-creative{display:flex;flex-direction:column;justify-content:flex-start}
+.hero-creative .apf-instagram-embed{flex:1 1 auto}
+.partner-marquee{overflow-x:auto;overflow-y:hidden;overscroll-behavior-x:contain;-webkit-overflow-scrolling:touch;scrollbar-width:thin;scrollbar-color:#f2b544 #ffffff20;scroll-snap-type:x mandatory;mask-image:none}
+.partner-marquee-track{width:max-content;animation:none;transform:none}
+.partner-ad{flex:0 0 clamp(275px,34vw,390px);scroll-snap-align:start}
+@media(max-width:900px){.hero-layout{grid-template-columns:minmax(0,1fr);align-items:stretch}.hero-layout>.hero-inner,.hero-layout>.hero-creative{width:100%;max-width:100%}.hero-creative{margin:0}.partner-ad{flex-basis:min(82vw,330px)}}
+@media(max-width:600px){.partner-marquee{padding-bottom:12px}.partner-ad{flex-basis:min(82vw,330px)}}
+@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}*,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}}
+.apf-install-button{min-height:44px;padding:10px 15px;border:1px solid var(--gold);border-radius:999px;background:var(--wine);color:#fff7e9;font-size:12px;font-weight:850;cursor:pointer}.apf-install-button[hidden],.apf-pwa-status[hidden]{display:none!important}.apf-pwa-status{position:fixed;z-index:100;left:50%;bottom:calc(24px + env(safe-area-inset-bottom));transform:translateX(-50%);max-width:min(92vw,520px);margin:0;padding:12px 18px;border-radius:14px;background:var(--wine2);color:#fff7e9;box-shadow:0 12px 35px #0004;font-size:13px;text-align:center}.nav{padding-right:max(5vw,18px);padding-left:max(5vw,18px)}@media(max-width:600px){.nav{flex-wrap:wrap}.apf-install-button{min-height:44px}}
