@@ -421,7 +421,7 @@
               <label><input type="checkbox" name="permissions" value="vendors.review"> Review / approve vendors</label>
               <label><input type="checkbox" name="permissions" value="vendors.manage"> Vendor packages</label>
               <label><input type="checkbox" name="permissions" value="promotions.manage"> Central promotions</label>
-              <label><input type="checkbox" name="permissions" value="finance.read"> Read finance & orders</label>
+              <label><input type="checkbox" name="permissions" value="finance.read"> Read finance & orders</label><label><input type="checkbox" name="permissions" value="finance.refund"> Verify wallet receipts & finance refunds</label>
               <label><input type="checkbox" name="permissions" value="events.manage"> Event settings</label>
               <label><input type="checkbox" name="permissions" value="programme.manage"> Programme & performers</label>
               <label><input type="checkbox" name="permissions" value="content.manage"> Content & media moderation</label>
@@ -485,7 +485,7 @@
       $("apfTeamInvites").innerHTML=(invites.data||[]).map(i=>`<div class="apf-actions"><strong>${esc(i.email)}</strong><span>${esc(i.team_role)} · ${esc(i.status)} · expires ${new Date(i.expires_at).toLocaleDateString()}</span>${canManageTeam&&i.status==="pending"?`<button data-invite-revoke="${i.id}">Revoke</button>`:""}</div>`).join("")||"<p class='apf-muted'>No invitations yet.</p>";
       $("apfTeamMembers").querySelectorAll("[data-team-role-save]").forEach(btn=>btn.addEventListener("click",async()=>{
         const id=btn.dataset.teamRoleSave,role=$("apfTeamMembers").querySelector('[data-team-role="'+id+'"]')?.value;
-        const presets={vendor_manager:["vendors.review","vendors.manage"],finance_officer:["finance.read"],marketing_officer:["marketing.manage","content.manage","promotions.manage"],programme_manager:["programme.manage","events.manage"],checkin_staff:["tickets.checkin"],auditor:["audit.read","finance.read"]};
+        const presets={vendor_manager:["vendors.review","vendors.manage"],finance_officer:["finance.read","finance.refund"],marketing_officer:["marketing.manage","content.manage","promotions.manage"],programme_manager:["programme.manage","events.manage"],checkin_staff:["tickets.checkin"],auditor:["audit.read","finance.read"]};
         const {error}=await client.rpc("update_festival_team_member",{p_user_id:id,p_status:"active",p_team_role:role,p_permissions:presets[role]||[]});
         if(error)alert(error.message);else{alert("Team role updated.");loadTeamManagement();}
       }));
@@ -509,6 +509,46 @@
       message($("apfCentralPromoMessage"),error?.message||"Central promotion saved.",!!error);
       if(!error){centralPromoForm.reset();await loadCentralPromotions();}
     });
+    const canReviewWallet=legacyOrganizer||staffPermissions.includes("finance.refund");
+    panel.insertAdjacentHTML("beforeend","<section class='apf-live-card' id='apfWalletFinance'><h3>Festival wallet finance</h3><p class='apf-muted'>Configure the organizer's real receiving bank / virtual account, inspect uploaded receipts and verify the amount received. Approving a top-up adds festival credits to the guest wallet; it does not trigger a bank transfer.</p>"+(canReviewWallet?"<form id='apfWalletReceivingForm' class='form-grid'><div class='field'><label>Bank / provider</label><input name='bank_name' required maxlength='100'></div><div class='field'><label>Beneficiary account name</label><input name='account_name' required maxlength='160'></div><div class='field'><label>Beneficiary account number / virtual account</label><input name='account_number' required minlength='8' maxlength='20' inputmode='numeric'></div><div class='field'><label>Account type</label><select name='is_virtual_account'><option value='false'>Bank account</option><option value='true'>Bank-issued virtual account</option></select></div><div class='field full'><label>Transfer instructions</label><textarea name='instructions' maxlength='500' placeholder='Include transfer narration or reference instructions'></textarea></div><div class='field full'><label><input type='checkbox' name='is_active' style='width:auto'> Make this receiving account available to guests</label><button class='btn'>Save receiving account</button><p id='apfWalletAccountMessage' class='apf-message'></p></div></form>":"<p class='apf-muted'>Your team role can view wallet activity but cannot verify receipts or edit receiving accounts.</p>")+"<h4>Receiving accounts</h4><div id='apfWalletReceivingList'>Loading…</div><h4>Pending bank receipt verification</h4><div id='apfWalletReviewQueue'>Loading…</div></section>");
+    async function loadWalletFinance(){
+      const [accounts,requests]=await Promise.all([
+        client.from("festival_wallet_receiving_accounts").select("id,bank_name,account_name,account_number,is_virtual_account,is_active").order("created_at",{ascending:false}),
+        client.from("festival_wallet_topups").select("id,user_id,wallet_number,receiving_account_id,requested_amount_kobo,payer_name,bank_reference,receipt_path,status,created_at").eq("status","pending").order("created_at",{ascending:true}).limit(100)
+      ]);
+      $("apfWalletReceivingList").innerHTML=accounts.error?"<p class='apf-muted'>"+esc(accounts.error.message)+"</p>":(accounts.data||[]).map(x=>"<div class='apf-actions'><strong>"+esc(x.bank_name)+" · "+esc(x.account_name)+"</strong><span>"+esc(x.account_number)+" · "+(x.is_virtual_account?"Virtual":"Bank")+" · "+(x.is_active?"Guest-visible":"Inactive")+"</span></div>").join("")||"<p class='apf-muted'>No receiving account configured.</p>";
+      if(requests.error){$("apfWalletReviewQueue").textContent=requests.error.message;return;}
+      const rows=[];
+      for(const x of requests.data||[]){
+        const signed=await client.storage.from("festival-wallet-receipts").createSignedUrl(x.receipt_path,300);
+        const receiptUrl=signed.data?.signedUrl||"";
+        const acct=(accounts.data||[]).find(y=>y.id===x.receiving_account_id);
+        rows.push("<article class='apf-live-card'><strong>"+esc(x.payer_name)+" · "+money(x.requested_amount_kobo)+" requested</strong><p class='apf-muted'>Wallet "+esc(x.wallet_number)+" · "+esc(x.bank_reference)+" · "+new Date(x.created_at).toLocaleString()+"</p><p>Payee: "+esc(acct?.bank_name||"Unknown")+" · "+esc(acct?.account_name||"")+" · "+esc(acct?.account_number||"")+"</p>"+(receiptUrl?"<p><a href='"+esc(receiptUrl)+"' target='_blank' rel='noopener'>Open uploaded receipt ↗</a></p>":"<p class='apf-muted'>Receipt preview unavailable</p>")+(canReviewWallet?"<form class='form-grid' data-wallet-review='"+x.id+"'><div class='field'><label>Verified receiving account</label><select name='receiving_account_id' required>"+(accounts.data||[]).filter(y=>y.is_active).map(y=>"<option value='"+esc(y.id)+"' "+(y.id===x.receiving_account_id?"selected":"")+">"+esc(y.bank_name+" · "+y.account_number)+"</option>").join("")+"</select></div><div class='field'><label>Actual amount received (NGN)</label><input name='received_amount' type='number' min='1' step='.01' value='"+(x.requested_amount_kobo/100)+"'></div><div class='field full'><label>Finance review note</label><input name='note' maxlength='1000'></div><div class='field full'><button class='btn' type='submit' data-decision='approved'>Verify & credit wallet</button> <button class='btn outline' type='button' data-decision='rejected'>Reject receipt</button><p class='apf-message' aria-live='polite'></p></div></form>":"")+"</article>");
+      }
+      $("apfWalletReviewQueue").innerHTML=rows.join("")||"<p class='apf-muted'>No pending receipts.</p>";
+      $("apfWalletReviewQueue").querySelectorAll("[data-wallet-review]").forEach(form=>{
+        form.querySelectorAll("[data-decision]").forEach(btn=>btn.addEventListener("click",async()=>{
+          if(!canReviewWallet)return;
+          const fd=new FormData(form),decision=btn.dataset.decision;
+          const amount=Math.round(Number(fd.get("received_amount"))*100);
+          if(decision==="approved"&&(!Number.isSafeInteger(amount)||amount<100)){alert("Enter the amount actually received.");return;}
+          if(decision==="rejected"&&!String(fd.get("note")||"").trim()&&!confirm("Reject this receipt without a note?"))return;
+          btn.disabled=true;
+          const {error}=await client.rpc("review_festival_wallet_topup",{p_topup_id:form.dataset.walletReview,p_decision:decision,p_receiving_account_id:fd.get("receiving_account_id")||null,p_received_amount_kobo:decision==="approved"?amount:null,p_note:String(fd.get("note")||"").trim()||null});
+          if(error){alert(error.message);btn.disabled=false;}else{await loadWalletFinance();}
+        }));
+      });
+    }
+    const receivingForm=$("apfWalletReceivingForm");
+    if(receivingForm&&canReviewWallet)receivingForm.addEventListener("submit",async e=>{
+      e.preventDefault();const f=new FormData(receivingForm),accountNumber=String(f.get("account_number")).replace(/\\s+/g,"");
+      if(!/^\\d{8,20}$/.test(accountNumber)){message($("apfWalletAccountMessage"),"Enter an 8–20 digit account number.",true);return;}
+      const payload={bank_name:String(f.get("bank_name")).trim(),account_name:String(f.get("account_name")).trim(),account_number:accountNumber,is_virtual_account:f.get("is_virtual_account")==="true",instructions:String(f.get("instructions")||"").trim()||null,is_active:f.get("is_active")==="on",created_by:currentUser.id};
+      const {error}=await client.from("festival_wallet_receiving_accounts").insert(payload);
+      message($("apfWalletAccountMessage"),error?.message||"Receiving account saved.",!!error);
+      if(!error){receivingForm.reset();await loadWalletFinance();}
+    });
+    loadWalletFinance();
     loadTeamManagement();loadCentralPromotions();
     const canManageAnnouncements=legacyOrganizer||canManageTeam||staffPermissions.includes("content.manage")||staffPermissions.includes("events.manage");
     panel.insertAdjacentHTML("afterbegin",`
