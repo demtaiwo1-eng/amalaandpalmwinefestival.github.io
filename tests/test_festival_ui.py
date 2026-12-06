@@ -32,7 +32,10 @@ try:
     assert not marketplace.is_displayed(), "Full vendor directory must stay off the landing page"
     nav_dropdown = driver.find_element(By.CSS_SELECTOR, ".nav-dropdown")
     driver.execute_script("arguments[0].open = true", nav_dropdown)
-    driver.find_element(By.CSS_SELECTOR, ".menu-marketplace-content a[href='#vendors']").click()
+    marketplace_menu = driver.find_element(By.CSS_SELECTOR, ".menu-marketplace")
+    driver.execute_script("arguments[0].open = true", marketplace_menu)
+    marketplace_link = wait.until(EC.element_to_be_clickable((By.CSS_SELECTOR, ".menu-marketplace-content a[href='#vendors']")))
+    marketplace_link.click()
     wait.until(EC.visibility_of_element_located((By.ID, "vendors")))
     assert driver.find_element(By.ID, "publicVendorDirectory").is_displayed()
     assert len(driver.find_elements(By.CSS_SELECTOR, "#publicVendorDirectory .shop-card")) >= 37
