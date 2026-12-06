@@ -221,7 +221,11 @@
 
   async function organizerPortal(){
     if(!currentUser){openAuth("signin");return;}
-    if(currentProfile?.role!=="organizer"){alert("Organizer access is restricted to an account approved by the festival owner.");return;}
+    const {data:teamAccess}=await client.from("festival_team_members").select("team_role,permissions,status").eq("user_id",currentUser.id).eq("status","active").maybeSingle();
+    const legacyOrganizer=currentProfile?.role==="organizer";
+    if(!legacyOrganizer&&!teamAccess){alert("This portal is reserved for approved festival team members.");return;}
+    const staffPermissions=legacyOrganizer?["*"]:(teamAccess?.permissions||[]);
+    const canManageTeam=legacyOrganizer||teamAccess?.team_role==="owner"||teamAccess?.team_role==="administrator";
     const panel=$("portalContent");
     const [interest,vendors,paid,tickets,performers]=await Promise.all([
       client.from("guest_interests").select("id",{count:"exact",head:true}),
@@ -240,6 +244,102 @@
     <div class="apf-live-card"><h3>Marketing media moderation</h3><div id="apfMediaQueue">Loading…</div></div>
     <div class="apf-live-card"><h3>Performer applications</h3><div id="apfPerformerQueue">Loading…</div></div>
     <div class="apf-live-card"><h3>Entry scanner</h3><label>Scan QR token or paste ticket QR payload</label><input id="apfScanToken" placeholder="ticket-id.signature"><div class="apf-actions"><button class="btn" id="apfScanButton">Verify and check in</button><button class="btn outline" id="apfStartCamera">Start camera scanner</button></div><div id="apfQrReader" style="max-width:420px;margin-top:12px"></div><p id="apfScanResult" class="apf-message"></p></div>`;
+    panel.insertAdjacentHTML("afterbegin",`
+      <div class="apf-live-card" id="apfTeamManagement">
+        <h3>Festival team & access</h3>
+        <p class="apf-muted">Invite staff by email, assign a role and only the permissions they need. Invitation links expire after seven days. Share each link privately with its intended recipient.</p>
+        ${canManageTeam?`<form id="apfTeamInviteForm" class="form-grid">
+          <div class="field"><label>Team member email</label><input name="email" type="email" required placeholder="staff@example.com"></div>
+          <div class="field"><label>Display name</label><input name="display_name" placeholder="Full name"></div>
+          <div class="field"><label>Team role</label><select name="team_role" required><option value="vendor_manager">Vendor manager</option><option value="finance_officer">Finance officer</option><option value="marketing_officer">Marketing officer</option><option value="programme_manager">Programme manager</option><option value="checkin_staff">Check-in staff</option><option value="auditor">Read-only auditor</option><option value="administrator">Administrator — full access</option></select></div>
+          <div class="field full"><label>Permissions (administrator has all permissions)</label>
+            <div class="apf-permission-grid">
+              <label><input type="checkbox" name="permissions" value="vendors.review"> Review / approve vendors</label>
+              <label><input type="checkbox" name="permissions" value="vendors.manage"> Vendor packages</label>
+              <label><input type="checkbox" name="permissions" value="promotions.manage"> Central promotions</label>
+              <label><input type="checkbox" name="permissions" value="finance.read"> Read finance & orders</label>
+              <label><input type="checkbox" name="permissions" value="events.manage"> Event settings</label>
+              <label><input type="checkbox" name="permissions" value="programme.manage"> Programme & performers</label>
+              <label><input type="checkbox" name="permissions" value="content.manage"> Content & media moderation</label>
+              <label><input type="checkbox" name="permissions" value="marketing.manage"> Marketing reviews</label>
+              <label><input type="checkbox" name="permissions" value="tickets.checkin"> Ticket check-in</label>
+              <label><input type="checkbox" name="permissions" value="audit.read"> Read audit history</label>
+            </div>
+          </div>
+          <div class="field full"><button class="btn">Create secure invitation</button><p id="apfTeamInviteMessage" class="apf-message" aria-live="polite"></p></div>
+        </form>`:"<p class='apf-muted'>Your team role does not include permission to invite or manage staff.</p>"}
+        <div id="apfTeamInviteLink" class="apf-message" aria-live="polite"></div>
+        <h4>Current team</h4><div id="apfTeamMembers">Loading team members…</div>
+        <h4>Pending invitations</h4><div id="apfTeamInvites">Loading invitations…</div>
+      </div>
+      <div class="apf-live-card" id="apfCentralPromotions">
+        <h3>Festival-wide discounts & promotions</h3>
+        <p class="apf-muted">Create centrally managed codes for the whole festival, a vendor category, one approved vendor or a specific product. Choose dates, limits and eligible order types. Discounts are not applied until the payment flow validates them server-side.</p>
+        ${(legacyOrganizer||canManageTeam||staffPermissions.includes("promotions.manage"))?`<form id="apfCentralPromoForm" class="form-grid">
+          <div class="field"><label>Promotion name</label><input name="name" required placeholder="Festival guest offer"></div>
+          <div class="field"><label>Promo code</label><input name="code" required maxlength="32" pattern="[A-Za-z0-9_-]+" placeholder="CULTURE10"></div>
+          <div class="field"><label>Scope</label><select name="scope"><option value="festival">Festival-wide</option><option value="category">Vendor category</option><option value="vendor">One vendor</option><option value="product">One product</option></select></div>
+          <div class="field"><label>Discount type</label><select name="discount_type"><option value="percent">Percentage (%)</option><option value="fixed">Fixed amount (NGN)</option></select></div>
+          <div class="field"><label>Discount value</label><input name="discount_value" type="number" min="0.01" step="0.01" required></div>
+          <div class="field"><label>Applies to</label><select name="applies_to"><option value="vendor_orders">Food & vendor orders</option><option value="tickets">Tickets</option><option value="both">Both tickets and vendor orders</option></select></div>
+          <div class="field"><label>Vendor category (if category scope)</label><input name="category" placeholder="Food, Drinks, Fashion…"></div>
+          <div class="field"><label>Approved vendor ID (if vendor scope)</label><input name="vendor_id" placeholder="Select an approved vendor ID"></div>
+          <div class="field"><label>Product ID (if product scope)</label><input name="product_id" placeholder="Product UUID"></div>
+          <div class="field"><label>Minimum order (NGN)</label><input name="min_order" type="number" min="0" value="0"></div>
+          <div class="field"><label>Maximum discount (NGN, optional)</label><input name="max_discount" type="number" min="0"></div>
+          <div class="field"><label>Maximum redemptions</label><input name="max_redemptions" type="number" min="1"></div>
+          <div class="field"><label>Starts</label><input name="starts_at" type="datetime-local"></div>
+          <div class="field"><label>Ends</label><input name="ends_at" type="datetime-local"></div>
+          <div class="field full"><label>Description</label><textarea name="description" maxlength="500"></textarea></div>
+          <div class="field full"><label><input type="checkbox" name="active" style="width:auto"> Activate this promotion</label><button class="btn">Save central promotion</button><p id="apfCentralPromoMessage" class="apf-message" aria-live="polite"></p></div>
+        </form>`:"<p class='apf-muted'>Your team role does not include promotion management.</p>"}
+        <h4>Current central promotions</h4><div id="apfCentralPromoList">Loading promotions…</div>
+      </div>`);
+    const teamInviteForm=$("apfTeamInviteForm");
+    if(teamInviteForm){
+      teamInviteForm.addEventListener("submit",async e=>{
+        e.preventDefault();const form=new FormData(teamInviteForm);const note=$("apfTeamInviteMessage");
+        const role=String(form.get("team_role"));
+        const permissions=form.getAll("permissions").map(String);
+        const presets={vendor_manager:["vendors.review","vendors.manage"],finance_officer:["finance.read"],marketing_officer:["marketing.manage","content.manage","promotions.manage"],programme_manager:["programme.manage","events.manage"],checkin_staff:["tickets.checkin"],auditor:["audit.read","finance.read"]};
+        const chosen=permissions.length?permissions:(presets[role]||[]);
+        if(role==="administrator"&&chosen.length){message(note,"Administrator role already includes all permissions. Leave permission boxes unticked.",true);return;}
+        const {data,error}=await client.rpc("create_festival_team_invite",{p_email:String(form.get("email")).trim(),p_display_name:String(form.get("display_name")||"").trim(),p_team_role:role,p_permissions:chosen});
+        if(error){message(note,error.message,true);return;}
+        const invite=data?.[0];if(!invite?.invite_token){message(note,"Invitation was created, but no invitation token was returned. Check the pending invitations list.",true);return;}
+        const inviteUrl=location.origin+location.pathname+"?team_invite="+encodeURIComponent(invite.invite_token);
+        $("apfTeamInviteLink").innerHTML="Invitation link created. Copy it and send it privately to "+esc(form.get("email"))+". <button type='button' id='apfCopyInvite'>Copy invitation link</button>";
+        $("apfCopyInvite").addEventListener("click",async()=>{try{await navigator.clipboard.writeText(inviteUrl);message($("apfTeamInviteLink"),"Invitation link copied. Send it only to the invited email address.");}catch(_){window.prompt("Copy this private invitation link:",inviteUrl);}});
+        message(note,"Invitation created. It expires in seven days. The app does not send email automatically yet.");
+        teamInviteForm.reset();await loadTeamManagement();
+      });
+    }
+    async function loadTeamManagement(){
+      const members=await client.from("festival_team_members").select("user_id,email,display_name,team_role,permissions,status,joined_at").order("joined_at",{ascending:false});
+      $("apfTeamMembers").innerHTML=(members.data||[]).map(m=>`<div class="apf-actions"><strong>${esc(m.display_name||m.email)}</strong><span>${esc(m.email)} · ${esc(m.team_role)} · ${esc(m.status)}</span>${canManageTeam&&m.team_role!=="owner"?`<button data-team-toggle="${m.user_id}" data-next-status="${m.status==="active"?"suspended":"active"}">${m.status==="active"?"Suspend":"Reactivate"}</button>`:""}</div>`).join("")||"<p class='apf-muted'>No staff have accepted invitations yet.</p>";
+      const invites=await client.from("festival_team_invites").select("id,email,team_role,status,expires_at,created_at").order("created_at",{ascending:false}).limit(30);
+      $("apfTeamInvites").innerHTML=(invites.data||[]).map(i=>`<div class="apf-actions"><strong>${esc(i.email)}</strong><span>${esc(i.team_role)} · ${esc(i.status)} · expires ${new Date(i.expires_at).toLocaleDateString()}</span>${canManageTeam&&i.status==="pending"?`<button data-invite-revoke="${i.id}">Revoke</button>`:""}</div>`).join("")||"<p class='apf-muted'>No invitations yet.</p>";
+      $("apfTeamMembers").querySelectorAll("[data-team-toggle]").forEach(btn=>btn.addEventListener("click",async()=>{const {error}=await client.rpc("update_festival_team_member",{p_user_id:btn.dataset.teamToggle,p_status:btn.dataset.nextStatus,p_team_role:null,p_permissions:null});if(error)alert(error.message);else loadTeamManagement();}));
+      $("apfTeamInvites").querySelectorAll("[data-invite-revoke]").forEach(btn=>btn.addEventListener("click",async()=>{const {error}=await client.rpc("revoke_festival_team_invite",{p_invite_id:btn.dataset.inviteRevoke});if(error)alert(error.message);else loadTeamManagement();}));
+    }
+    async function loadCentralPromotions(){
+      const {data,error}=await client.from("festival_promotions").select("id,code,name,scope,discount_type,discount_value,applies_to,is_active,starts_at,ends_at,redemption_count,max_redemptions").order("created_at",{ascending:false});
+      $("apfCentralPromoList").innerHTML=error?`<p class="apf-muted">${esc(error.message)}</p>`:(data||[]).map(p=>`<div class="apf-actions"><strong>${esc(p.name)} · ${esc(p.code)}</strong><span>${esc(p.scope)} · ${p.discount_type==="percent"?esc(p.discount_value)+"%":money(Number(p.discount_value)*100)} · ${esc(p.applies_to)} · ${p.redemption_count}${p.max_redemptions?"/"+p.max_redemptions:""} used · ${p.is_active?"Active":"Draft"}</span></div>`).join("")||"<p class='apf-muted'>No central promotions have been created.</p>";
+    }
+    const centralPromoForm=$("apfCentralPromoForm");
+    if(centralPromoForm)centralPromoForm.addEventListener("submit",async e=>{
+      e.preventDefault();const f=new FormData(centralPromoForm);const scope=String(f.get("scope")),type=String(f.get("discount_type"));
+      const value=Number(f.get("discount_value"));
+      if(scope==="category"&&!String(f.get("category")||"").trim()){message($("apfCentralPromoMessage"),"Enter the vendor category for this promotion.",true);return;}
+      if(scope==="vendor"&&!String(f.get("vendor_id")||"").trim()){message($("apfCentralPromoMessage"),"Enter the approved vendor ID for this promotion.",true);return;}
+      if(scope==="product"&&!String(f.get("product_id")||"").trim()){message($("apfCentralPromoMessage"),"Enter the product ID for this promotion.",true);return;}
+      const payload={name:String(f.get("name")).trim(),code:String(f.get("code")).trim().toUpperCase(),scope,discount_type:type,discount_value:value,applies_to:f.get("applies_to"),category:String(f.get("category")||"").trim()||null,vendor_id:String(f.get("vendor_id")||"").trim()||null,product_id:String(f.get("product_id")||"").trim()||null,min_order_kobo:Math.round(Number(f.get("min_order")||0)*100),max_discount_kobo:f.get("max_discount")?Math.round(Number(f.get("max_discount"))*100):null,max_redemptions:f.get("max_redemptions")?Number(f.get("max_redemptions")):null,starts_at:f.get("starts_at")?new Date(f.get("starts_at")).toISOString():null,ends_at:f.get("ends_at")?new Date(f.get("ends_at")).toISOString():null,description:String(f.get("description")||"").trim()||null,is_active:f.get("active")==="on",created_by:currentUser.id};
+      if(!Number.isFinite(value)||value<=0||(type==="percent"&&value>100)){message($("apfCentralPromoMessage"),"Enter a valid discount. Percentage discounts cannot exceed 100%.",true);return;}
+      const {error}=await client.from("festival_promotions").insert(payload);
+      message($("apfCentralPromoMessage"),error?.message||"Central promotion saved.",!!error);
+      if(!error){centralPromoForm.reset();await loadCentralPromotions();}
+    });
+    loadTeamManagement();loadCentralPromotions();
     panel.insertAdjacentHTML("beforeend",`
       <div class="apf-live-card"><h3>Instagram news & highlights studio</h3>
         <p class="apf-muted">Use Instagram posts and ads only. Record the subject and dissect the visual approach. Publish a story with a link back to Instagram. Reuse a photo only when you own it or have explicit permission.</p>
