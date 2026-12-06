@@ -28,7 +28,12 @@ try:
     driver.execute_script("arguments[0].open = true", cuisine_dropdown)
     assert all(country in cuisines.text for country in ["Nigeria", "Ghana", "Senegal", "North African", "Central African", "Southern Africa"])
     assert driver.find_element(By.ID, "program").is_displayed()
-    assert driver.find_element(By.ID, "vendors").is_displayed()
+    marketplace = driver.find_element(By.ID, "vendors")
+    assert not marketplace.is_displayed(), "Full vendor directory must stay off the landing page"
+    nav_dropdown = driver.find_element(By.CSS_SELECTOR, ".nav-dropdown")
+    driver.execute_script("arguments[0].open = true", nav_dropdown)
+    driver.find_element(By.CSS_SELECTOR, ".menu-marketplace-content a[href='#vendors']").click()
+    wait.until(EC.visibility_of_element_located((By.ID, "vendors")))
     assert driver.find_element(By.ID, "publicVendorDirectory").is_displayed()
     assert len(driver.find_elements(By.CSS_SELECTOR, "#publicVendorDirectory .shop-card")) >= 37
     assert "Gourmet Twist" in driver.find_element(By.ID, "publicVendorDirectory").text
@@ -56,7 +61,8 @@ try:
     assert "DgkDprhCIxA" in driver.page_source
     assert "DgnLzikCMX7" in driver.page_source
     assert driver.find_element(By.ID, "festivalCommunityStories")
-    nav_dropdown = driver.find_element(By.CSS_SELECTOR, ".nav-dropdown")
+    driver.find_element(By.ID, "marketplaceClose").click()
+    assert not driver.find_element(By.ID, "vendors").is_displayed()
     driver.execute_script("arguments[0].open = true", nav_dropdown)
     assert driver.find_element(By.CSS_SELECTOR, ".nav-dropdown-menu a[href='#news']").is_displayed()
     assert len(driver.find_elements(By.CSS_SELECTOR, ".cuisine-grid .cuisine-card")) >= 6
