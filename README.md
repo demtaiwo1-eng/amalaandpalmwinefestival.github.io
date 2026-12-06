@@ -1,10 +1,13 @@
 # Amala & Palmwine Festival
 
+A Nigerian-rooted celebration of cuisines and food cultures from across Africa. The public experience highlights Nigerian dishes alongside West, East, North, Central and Southern African food traditions. Cuisine examples are editorial discovery content; they are not represented as confirmed participating vendors.
+
 Directly maintained festival web application in `demtaiwo1-eng/amalaandpalmwinefestival.github.io`.
 
 ## Implemented in the repository
 
 - Responsive festival landing page and participant portals.
+- Pan-African cuisine discovery section with Nigerian cuisine at the centre, regional dish highlights, and vendor categories spanning African regions.
 - Supabase Auth integration in the browser (email/password; profiles are created as guests).
 - Guest interest registration and vendor/product interest tracking.
 - Vendor applications, product catalogue and media uploads to a private Storage bucket.
