@@ -18,12 +18,12 @@ alter table public.festival_wallet_ledger enable row level security;
 grant select on public.festival_wallets,public.festival_wallet_ledger to authenticated;
 grant select,insert,update on public.festival_wallet_receiving_accounts to authenticated;
 grant select,insert on public.festival_wallet_topups to authenticated;
-create policy "wallet owner or finance reads wallet" on public.festival_wallets for select to authenticated using(user_id=auth.uid() or private.has_permission('finance.refund'));
-create policy "active receiving accounts visible" on public.festival_wallet_receiving_accounts for select to authenticated using(is_active or private.has_permission('finance.refund'));
+create policy "wallet owner or finance reads wallet" on public.festival_wallets for select to authenticated using(user_id=auth.uid() or private.has_permission('finance.read') or private.has_permission('finance.refund'));
+create policy "active receiving accounts visible" on public.festival_wallet_receiving_accounts for select to authenticated using(is_active or private.has_permission('finance.read') or private.has_permission('finance.refund'));
 create policy "finance manages receiving accounts" on public.festival_wallet_receiving_accounts for all to authenticated using(private.has_permission('finance.refund')) with check(private.has_permission('finance.refund'));
-create policy "wallet owner or finance reads topups" on public.festival_wallet_topups for select to authenticated using(user_id=auth.uid() or private.has_permission('finance.refund'));
+create policy "wallet owner or finance reads topups" on public.festival_wallet_topups for select to authenticated using(user_id=auth.uid() or private.has_permission('finance.read') or private.has_permission('finance.refund'));
 create policy "wallet owner submits pending topup" on public.festival_wallet_topups for insert to authenticated with check(user_id=auth.uid() and status='pending' and credited_amount_kobo is null and reviewed_by is null and reviewed_at is null);
-create policy "wallet owner or finance reads ledger" on public.festival_wallet_ledger for select to authenticated using(user_id=auth.uid() or private.has_permission('finance.refund'));
+create policy "wallet owner or finance reads ledger" on public.festival_wallet_ledger for select to authenticated using(user_id=auth.uid() or private.has_permission('finance.read') or private.has_permission('finance.refund'));
 insert into storage.buckets(id,name,public,file_size_limit,allowed_mime_types) values('festival-wallet-receipts','festival-wallet-receipts',false,10485760,array['image/jpeg','image/png','image/webp','application/pdf']) on conflict(id) do nothing;
 create policy "upload own wallet receipt" on storage.objects for insert to authenticated with check(bucket_id='festival-wallet-receipts' and (storage.foldername(name))[1]=auth.uid()::text);
 create policy "read own or finance wallet receipts" on storage.objects for select to authenticated using(bucket_id='festival-wallet-receipts' and ((storage.foldername(name))[1]=auth.uid()::text or private.has_permission('finance.refund')));
@@ -61,7 +61,7 @@ create table if not exists public.festival_wallet_payments(id uuid primary key d
 alter table public.festival_wallet_vendor_balances enable row level security;
 alter table public.festival_wallet_payments enable row level security;
 grant select on public.festival_wallet_vendor_balances to authenticated;
-create policy "vendor owners read settlement balance" on public.festival_wallet_vendor_balances for select to authenticated using(exists(select 1 from public.vendors v where v.id=vendor_id and v.owner_user_id=auth.uid()) or private.has_permission('finance.refund'));
+create policy "vendor owners read settlement balance" on public.festival_wallet_vendor_balances for select to authenticated using(exists(select 1 from public.vendors v where v.id=vendor_id and v.owner_user_id=auth.uid()) or private.has_permission('finance.read') or private.has_permission('finance.refund'));
 create or replace function private.create_festival_wallet_payment(p_vendor_id uuid,p_amount_kobo bigint)
 returns text language plpgsql security definer set search_path=''
 as $$
