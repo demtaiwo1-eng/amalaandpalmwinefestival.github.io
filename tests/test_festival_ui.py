@@ -115,6 +115,9 @@ try:
     assert 'apfTeamInviteForm' in app_source and 'apfCentralPromotions' in app_source
     assert 'vendors.review' in app_source and 'promotions.manage' in app_source
     assert 'function guestPortal' in app_source and 'function vendorPortal' in app_source and 'function organizerPortal' in app_source
+    assert 'items:vendor_order_items(quantity,unit_price_kobo,line_total_kobo,product:vendor_products(name))' in app_source
+    assert 'vendor:vendors(business_name)' in app_source
+    assert 'Order #' in app_source and 'Fulfilment:' in app_source
     assert 'refund.processed' in webhook_source and 'refund.failed' in webhook_source
     assert 'passport_stamp_awarded:true' in Path("supabase/functions/scan-ticket/index.ts").read_text(encoding="utf-8")
     assert "Connect Instagram</button>" in app_source
