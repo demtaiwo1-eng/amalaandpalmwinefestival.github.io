@@ -194,7 +194,6 @@ create table public.payments (
   id uuid primary key default gen_random_uuid(),
   order_id uuid references public.orders(id) on delete cascade,
   vendor_enrollment_id uuid references public.vendor_enrollments(id) on delete cascade,
-  vendor_order_id uuid references public.vendor_orders(id) on delete cascade,
   user_id uuid not null references public.profiles(id),
   provider text not null default 'paystack',
   provider_reference text unique,
@@ -205,7 +204,7 @@ create table public.payments (
   paid_at timestamptz,
   provider_payload jsonb,
   created_at timestamptz not null default now(),
-  check ((order_id is not null)::integer + (vendor_enrollment_id is not null)::integer + (vendor_order_id is not null)::integer = 1)
+  check ((order_id is not null)::integer + (vendor_enrollment_id is not null)::integer = 1)
 );
 
 create table public.tickets (
@@ -241,6 +240,12 @@ create table public.vendor_order_items (
   unit_price_kobo bigint not null check (unit_price_kobo >= 0),
   line_total_kobo bigint not null check (line_total_kobo = quantity * unit_price_kobo)
 );
+
+-- Extend payments only after the vendor order tables exist.
+alter table public.payments add column vendor_order_id uuid references public.vendor_orders(id) on delete cascade;
+alter table public.payments drop constraint if exists payments_check;
+alter table public.payments add constraint payments_one_target_check
+  check ((order_id is not null)::integer + (vendor_enrollment_id is not null)::integer + (vendor_order_id is not null)::integer = 1);
 create table public.social_connections (
   id uuid primary key default gen_random_uuid(),
   owner_user_id uuid not null references public.profiles(id) on delete cascade,
