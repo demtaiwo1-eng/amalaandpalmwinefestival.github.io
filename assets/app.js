@@ -426,7 +426,7 @@
         e.preventDefault();const form=new FormData(teamInviteForm);const note=$("apfTeamInviteMessage");
         const role=String(form.get("team_role"));
         const permissions=form.getAll("permissions").map(String);
-        const presets={vendor_manager:["vendors.review","vendors.manage"],finance_officer:["finance.read"],marketing_officer:["marketing.manage","content.manage","promotions.manage"],programme_manager:["programme.manage","events.manage"],checkin_staff:["tickets.checkin"],auditor:["audit.read","finance.read"]};
+        const presets={vendor_manager:["vendors.review","vendors.manage"],finance_officer:["finance.read","finance.refund"],marketing_officer:["marketing.manage","content.manage","promotions.manage"],programme_manager:["programme.manage","events.manage"],checkin_staff:["tickets.checkin"],auditor:["audit.read","finance.read"]};
         const chosen=permissions.length?permissions:(presets[role]||[]);
         if(role==="administrator"&&chosen.length){message(note,"Administrator role already includes all permissions. Leave permission boxes unticked.",true);return;}
         const {data,error}=await client.rpc("create_festival_team_invite",{p_email:String(form.get("email")).trim(),p_display_name:String(form.get("display_name")||"").trim(),p_team_role:role,p_permissions:chosen});
