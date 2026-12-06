@@ -81,7 +81,7 @@
   }
 
   async function loadFestivalNews() {
-    const grid = $("festivalNewsGrid");
+    const grid = $("festivalCommunityStories");
     const cfg = window.APF_CONFIG || {};
     if (!grid || !window.supabase?.createClient || !/^https:\/\//.test(cfg.supabaseUrl || "") || !cfg.supabasePublishableKey) return;
     try {
