@@ -325,14 +325,14 @@ create index tickets_status_idx on public.tickets(status);
 -- Profiles are always created as guests. Client-supplied user metadata cannot grant privileged roles.
 create or replace function private.handle_new_user()
 returns trigger language plpgsql security definer set search_path = ''
-as $$
+as $apf$
 begin
   insert into public.profiles(id,display_name)
   values (new.id, coalesce(new.raw_user_meta_data->>'display_name',''))
   on conflict (id) do nothing;
   return new;
 end;
-$$;
+$apf$;
 revoke all on function private.handle_new_user() from public, anon, authenticated;
 drop trigger if exists on_auth_user_created on auth.users;
 create trigger on_auth_user_created after insert on auth.users
@@ -340,9 +340,9 @@ for each row execute function private.handle_new_user();
 
 create or replace function private.current_role()
 returns public.app_role language sql stable security definer set search_path = ''
-as $$
+as $apf$
   select p.role from public.profiles p where p.id = auth.uid()
-$$;
+$apf$;
 revoke all on function private.current_role() from public;
 grant usage on schema private to anon, authenticated;
 grant execute on function private.current_role() to anon, authenticated;
@@ -350,7 +350,7 @@ grant execute on function private.current_role() to anon, authenticated;
 -- A paid order is finalized only by the payment webhook using the service role.
 create or replace function private.finalize_paystack_order(p_order_id uuid,p_reference text,p_amount_kobo bigint,p_payload jsonb)
 returns void language plpgsql security definer set search_path = ''
-as $$
+as $apf$
 declare v_order public.orders%rowtype;
 begin
   select * into v_order from public.orders where id=p_order_id for update;
@@ -379,7 +379,7 @@ begin
   from (select ticket_type_id,sum(quantity)::integer qty from public.order_items where order_id=p_order_id group by ticket_type_id) x
   where tt.id=x.ticket_type_id;
 end;
-$$;
+$apf$;
 revoke all on function private.finalize_paystack_order(uuid,text,bigint,jsonb) from public, anon, authenticated;
 grant usage on schema private to service_role;
 grant execute on function private.finalize_paystack_order(uuid,text,bigint,jsonb) to service_role;
@@ -389,7 +389,7 @@ grant execute on function private.finalize_paystack_order(uuid,text,bigint,jsonb
 create or replace function private.create_ticket_order(p_user_id uuid,p_ticket_type_id uuid,p_quantity integer,p_promo_code text default null)
 returns table(order_id uuid,total_kobo bigint,discount_kobo bigint)
 language plpgsql security definer set search_path = ''
-as $$
+as $apf$
 declare v_type public.ticket_types%rowtype; v_promo public.promotion_rules%rowtype; v_subtotal bigint; v_discount bigint:=0; v_order uuid;
 begin
   if p_quantity < 1 or p_quantity > 20 then raise exception 'invalid_quantity'; end if;
@@ -423,7 +423,7 @@ begin
   values(v_order,v_type.id,p_quantity,v_type.price_kobo,v_subtotal);
   return query select v_order,v_subtotal-v_discount,v_discount;
 end;
-$$;
+$apf$;
 revoke all on function private.create_ticket_order(uuid,uuid,integer,text) from public,anon,authenticated;
 grant execute on function private.create_ticket_order(uuid,uuid,integer,text) to service_role;
 
@@ -431,7 +431,7 @@ grant execute on function private.create_ticket_order(uuid,uuid,integer,text) to
 create or replace function private.create_vendor_enrollment(p_user_id uuid,p_vendor_id uuid,p_package_id uuid)
 returns table(enrollment_id uuid,total_kobo bigint,discount_kobo bigint)
 language plpgsql security definer set search_path=''
-as $$
+as $apf$
 declare v_vendor public.vendors%rowtype; v_package public.vendor_packages%rowtype; v_discount bigint:=0; v_enrollment uuid;
 begin
   select * into v_vendor from public.vendors where id=p_vendor_id and owner_user_id=p_user_id for update;
@@ -448,19 +448,19 @@ begin
   returning id into v_enrollment;
   return query select v_enrollment,v_package.fee_kobo-v_discount,v_discount;
 end;
-$$;
+$apf$;
 revoke all on function private.create_vendor_enrollment(uuid,uuid,uuid) from public,anon,authenticated;
 grant execute on function private.create_vendor_enrollment(uuid,uuid,uuid) to service_role;
 create or replace function public.create_vendor_enrollment(p_user_id uuid,p_vendor_id uuid,p_package_id uuid)
 returns table(enrollment_id uuid,total_kobo bigint,discount_kobo bigint)
 language sql security invoker set search_path=''
-as $$ select * from private.create_vendor_enrollment(p_user_id,p_vendor_id,p_package_id) $$;
+as $apf$ select * from private.create_vendor_enrollment(p_user_id,p_vendor_id,p_package_id) $apf$;
 revoke all on function public.create_vendor_enrollment(uuid,uuid,uuid) from public,anon,authenticated;
 grant execute on function public.create_vendor_enrollment(uuid,uuid,uuid) to service_role;
 
 create or replace function private.finalize_vendor_enrollment(p_enrollment_id uuid,p_reference text,p_amount_kobo bigint,p_payload jsonb)
 returns void language plpgsql security definer set search_path=''
-as $$
+as $apf$
 declare v_enrollment public.vendor_enrollments%rowtype;
 begin
   select * into v_enrollment from public.vendor_enrollments where id=p_enrollment_id for update;
@@ -473,18 +473,18 @@ begin
   update public.vendor_enrollments set status='paid',paid_at=now() where id=p_enrollment_id;
   update public.vendor_packages set reserved_count=greatest(0,reserved_count-1),sold_count=sold_count+1 where id=v_enrollment.package_id;
 end;
-$$;
+$apf$;
 revoke all on function private.finalize_vendor_enrollment(uuid,text,bigint,jsonb) from public,anon,authenticated;
 grant execute on function private.finalize_vendor_enrollment(uuid,text,bigint,jsonb) to service_role;
 create or replace function public.finalize_vendor_enrollment(p_enrollment_id uuid,p_reference text,p_amount_kobo bigint,p_payload jsonb)
 returns void language sql security invoker set search_path=''
-as $$ select private.finalize_vendor_enrollment(p_enrollment_id,p_reference,p_amount_kobo,p_payload) $$;
+as $apf$ select private.finalize_vendor_enrollment(p_enrollment_id,p_reference,p_amount_kobo,p_payload) $apf$;
 revoke all on function public.finalize_vendor_enrollment(uuid,text,bigint,jsonb) from public,anon,authenticated;
 grant execute on function public.finalize_vendor_enrollment(uuid,text,bigint,jsonb) to service_role;
 
 create or replace function private.cancel_vendor_enrollment(p_enrollment_id uuid)
 returns void language plpgsql security definer set search_path=''
-as $$
+as $apf$
 declare v_enrollment public.vendor_enrollments%rowtype;
 begin
   select * into v_enrollment from public.vendor_enrollments where id=p_enrollment_id for update;
@@ -493,12 +493,12 @@ begin
   update public.vendor_packages set reserved_count=greatest(0,reserved_count-1) where id=v_enrollment.package_id;
   update public.payments set status='failed' where vendor_enrollment_id=p_enrollment_id and status='pending';
 end;
-$$;
+$apf$;
 revoke all on function private.cancel_vendor_enrollment(uuid) from public,anon,authenticated;
 grant execute on function private.cancel_vendor_enrollment(uuid) to service_role;
 create or replace function public.cancel_vendor_enrollment(p_enrollment_id uuid)
 returns void language sql security invoker set search_path=''
-as $$ select private.cancel_vendor_enrollment(p_enrollment_id) $$;
+as $apf$ select private.cancel_vendor_enrollment(p_enrollment_id) $apf$;
 revoke all on function public.cancel_vendor_enrollment(uuid) from public,anon,authenticated;
 grant execute on function public.cancel_vendor_enrollment(uuid) to service_role;
 
@@ -506,14 +506,14 @@ grant execute on function public.cancel_vendor_enrollment(uuid) to service_role;
 create or replace function public.create_ticket_order(p_user_id uuid,p_ticket_type_id uuid,p_quantity integer,p_promo_code text default null)
 returns table(order_id uuid,total_kobo bigint,discount_kobo bigint)
 language sql security invoker set search_path = ''
-as $$ select * from private.create_ticket_order(p_user_id,p_ticket_type_id,p_quantity,p_promo_code) $$;
+as $apf$ select * from private.create_ticket_order(p_user_id,p_ticket_type_id,p_quantity,p_promo_code) $apf$;
 revoke all on function public.create_ticket_order(uuid,uuid,integer,text) from public,anon,authenticated;
 grant execute on function public.create_ticket_order(uuid,uuid,integer,text) to service_role;
 
 
 create or replace function private.cancel_ticket_order(p_order_id uuid)
 returns void language plpgsql security definer set search_path = ''
-as $$
+as $apf$
 declare v_order public.orders%rowtype;
 begin
   select * into v_order from public.orders where id=p_order_id for update;
@@ -525,74 +525,74 @@ begin
   update public.payments set status='failed' where order_id=p_order_id and status='pending';
   update public.promotion_rules set reserved_redemptions=greatest(0,reserved_redemptions-1) where id=v_order.promotion_id;
 end;
-$$;
+$apf$;
 revoke all on function private.cancel_ticket_order(uuid) from public,anon,authenticated;
 grant execute on function private.cancel_ticket_order(uuid) to service_role;
 
 create or replace function public.cancel_ticket_order(p_order_id uuid)
 returns void language sql security invoker set search_path = ''
-as $$ select private.cancel_ticket_order(p_order_id) $$;
+as $apf$ select private.cancel_ticket_order(p_order_id) $apf$;
 revoke all on function public.cancel_ticket_order(uuid) from public,anon,authenticated;
 grant execute on function public.cancel_ticket_order(uuid) to service_role;
 
 create or replace function public.finalize_paystack_order(p_order_id uuid,p_reference text,p_amount_kobo bigint,p_payload jsonb)
 returns void language sql security invoker set search_path = ''
-as $$ select private.finalize_paystack_order(p_order_id,p_reference,p_amount_kobo,p_payload) $$;
+as $apf$ select private.finalize_paystack_order(p_order_id,p_reference,p_amount_kobo,p_payload) $apf$;
 revoke all on function public.finalize_paystack_order(uuid,text,bigint,jsonb) from public,anon,authenticated;
 grant execute on function public.finalize_paystack_order(uuid,text,bigint,jsonb) to service_role;
 
 
 create or replace function private.save_oauth_state(p_hash text,p_owner uuid,p_vendor uuid,p_expiry timestamptz)
 returns void language sql security definer set search_path=''
-as $$ insert into private.oauth_states(state_hash,owner_user_id,vendor_id,expires_at) values(p_hash,p_owner,p_vendor,p_expiry) $$;
+as $apf$ insert into private.oauth_states(state_hash,owner_user_id,vendor_id,expires_at) values(p_hash,p_owner,p_vendor,p_expiry) $apf$;
 revoke all on function private.save_oauth_state(text,uuid,uuid,timestamptz) from public,anon,authenticated;
 grant execute on function private.save_oauth_state(text,uuid,uuid,timestamptz) to service_role;
 create or replace function public.save_oauth_state(p_hash text,p_owner uuid,p_vendor uuid,p_expiry timestamptz)
 returns void language sql security invoker set search_path=''
-as $$ select private.save_oauth_state(p_hash,p_owner,p_vendor,p_expiry) $$;
+as $apf$ select private.save_oauth_state(p_hash,p_owner,p_vendor,p_expiry) $apf$;
 revoke all on function public.save_oauth_state(text,uuid,uuid,timestamptz) from public,anon,authenticated;
 grant execute on function public.save_oauth_state(text,uuid,uuid,timestamptz) to service_role;
 
 create or replace function private.consume_oauth_state(p_hash text)
 returns table(owner_user_id uuid,vendor_id uuid) language plpgsql security definer set search_path=''
-as $$
+as $apf$
 begin
   return query delete from private.oauth_states s where s.state_hash=p_hash and s.expires_at>now() returning s.owner_user_id,s.vendor_id;
 end;
-$$;
+$apf$;
 revoke all on function private.consume_oauth_state(text) from public,anon,authenticated;
 grant execute on function private.consume_oauth_state(text) to service_role;
 create or replace function public.consume_oauth_state(p_hash text)
 returns table(owner_user_id uuid,vendor_id uuid) language sql security invoker set search_path=''
-as $$ select * from private.consume_oauth_state(p_hash) $$;
+as $apf$ select * from private.consume_oauth_state(p_hash) $apf$;
 revoke all on function public.consume_oauth_state(text) from public,anon,authenticated;
 grant execute on function public.consume_oauth_state(text) to service_role;
 
 create or replace function private.store_social_token(p_connection_id uuid,p_access text,p_refresh text,p_expiry timestamptz)
 returns void language sql security definer set search_path=''
-as $$
+as $apf$
   insert into private.social_tokens(connection_id,access_token_ciphertext,refresh_token_ciphertext,expires_at)
   values(p_connection_id,p_access,p_refresh,p_expiry)
   on conflict(connection_id) do update set access_token_ciphertext=excluded.access_token_ciphertext,refresh_token_ciphertext=excluded.refresh_token_ciphertext,expires_at=excluded.expires_at,updated_at=now()
-$$;
+$apf$;
 revoke all on function private.store_social_token(uuid,text,text,timestamptz) from public,anon,authenticated;
 grant execute on function private.store_social_token(uuid,text,text,timestamptz) to service_role;
 create or replace function public.store_social_token(p_connection_id uuid,p_access text,p_refresh text,p_expiry timestamptz)
 returns void language sql security invoker set search_path=''
-as $$ select private.store_social_token(p_connection_id,p_access,p_refresh,p_expiry) $$;
+as $apf$ select private.store_social_token(p_connection_id,p_access,p_refresh,p_expiry) $apf$;
 revoke all on function public.store_social_token(uuid,text,text,timestamptz) from public,anon,authenticated;
 grant execute on function public.store_social_token(uuid,text,text,timestamptz) to service_role;
 
 create or replace function private.read_social_token(p_connection_id uuid)
 returns table(access_token_ciphertext text,refresh_token_ciphertext text,expires_at timestamptz)
 language sql security definer set search_path=''
-as $$ select t.access_token_ciphertext,t.refresh_token_ciphertext,t.expires_at from private.social_tokens t where t.connection_id=p_connection_id $$;
+as $apf$ select t.access_token_ciphertext,t.refresh_token_ciphertext,t.expires_at from private.social_tokens t where t.connection_id=p_connection_id $apf$;
 revoke all on function private.read_social_token(uuid) from public,anon,authenticated;
 grant execute on function private.read_social_token(uuid) to service_role;
 create or replace function public.read_social_token(p_connection_id uuid)
 returns table(access_token_ciphertext text,refresh_token_ciphertext text,expires_at timestamptz)
 language sql security invoker set search_path=''
-as $$ select * from private.read_social_token(p_connection_id) $$;
+as $apf$ select * from private.read_social_token(p_connection_id) $apf$;
 revoke all on function public.read_social_token(uuid) from public,anon,authenticated;
 grant execute on function public.read_social_token(uuid) to service_role;
 
