@@ -31,6 +31,7 @@ Backend Edge Functions enforce this hold independently of the browser:
 - Set `FESTIVAL_REFUNDS_ENABLED=true` only when the owner explicitly authorizes real Paystack refund submission.
 - Set `FESTIVAL_EMAIL_DELIVERY_ENABLED=true` only when the owner explicitly authorizes outbound Brevo email delivery.
 - These flags are absent / disabled by default. An unset flag keeps the corresponding operation blocked with HTTP 423.
+- Each affected Edge Function also contains a hard development lock (`ACTIVATION_HOLD = true`), so even a previously configured environment flag cannot activate the operation.
 - The browser also has a development hold in `assets/app.js`; do not remove it or enable external actions without explicit owner approval.
 
 Guest, vendor and organizer portal development, Food Passport records, reward catalogue management, refund-request records, and in-app notifications can continue. No live payment, refund, social connection, or email-delivery test is authorized by the hold instruction. The Paystack webhook may continue verifying previously initiated transactions; no new checkout can be created while checkout activation remains off.
