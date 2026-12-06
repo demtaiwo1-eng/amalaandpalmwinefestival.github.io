@@ -191,3 +191,5 @@
 .vendor-booking-form h4{font:700 20px Georgia,serif;color:var(--wine);margin:0}
 @media(max-width:760px){.overview-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:420px){.overview-grid{grid-template-columns:1fr 1fr}.overview-tile{padding:14px}.overview-tile strong{font-size:17px}}
+
+.marketplace-sources{margin-top:18px;max-width:900px}.marketplace-sources a{color:var(--wine);font-weight:900;text-decoration:underline;text-underline-offset:3px}
