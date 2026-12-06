@@ -91,3 +91,13 @@ Expected GitHub Pages project URL: `https://demtaiwo1-eng.github.io/amalaandpalm
 ## Official Instagram front-page media
 
 The landing page uses Instagram's official embed script for the official festival Reel and public carousel/Reel posts. This displays the original publisher's media in place, with source attribution and outbound links, instead of downloading or rehosting temporary Instagram CDN assets. The embedded media may be unavailable when Instagram scripts are blocked or a visitor's privacy settings prevent third-party embeds; the direct post links remain as fallbacks. The festival editor-curated story feed is rendered separately so it does not overwrite the official Instagram media wall.
+
+
+## Festival food court and advance vendor booking
+
+- The landing page includes a public Lagos food-and-drink discovery directory with storefront-style displays, cuisine/menu highlights, contact links and add-to-plan controls.
+- Directory entries are independent public business listings, not confirmed festival exhibitors, sponsors or partners. Menu prices are displayed only where a current published price source was found; other dishes are marked “request quote”.
+- Approved festival vendor accounts are intended to supply live shop menus. The database migration adds optional discounted sale prices and promotion labels; checkout uses the discounted amount server-side.
+- The migration creates a booking-enquiry table with customer/vendor/organizer access rules. The browser-side booking form is activated after the migration and Supabase connection are in place.
+- Public directory businesses have direct WhatsApp enquiry links because they have not yet created festival vendor accounts. Their availability, prices, discounts and booking terms must be confirmed directly.
+- Apply \`supabase/migrations/202612070001_marketplace_bookings.sql\` to an existing festival Supabase project. The same SQL is appended to \`supabase/schema.sql\` for fresh setup. Until applied, live sale pricing and booking enquiries are not active.
