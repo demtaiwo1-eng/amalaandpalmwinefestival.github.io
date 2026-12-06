@@ -86,6 +86,12 @@ try:
     refund_source = Path("supabase/functions/process-payment-refund/index.ts").read_text(encoding="utf-8")
     webhook_source = Path("supabase/functions/paystack-webhook/index.ts").read_text(encoding="utf-8")
     assert 'finance.refund' in refund_source
+    assert 'FESTIVAL_CHECKOUTS_ENABLED' in Path('supabase/functions/create-ticket-checkout/index.ts').read_text(encoding='utf-8')
+    assert 'FESTIVAL_CHECKOUTS_ENABLED' in Path('supabase/functions/create-vendor-enrollment-checkout/index.ts').read_text(encoding='utf-8')
+    assert 'FESTIVAL_CHECKOUTS_ENABLED' in Path('supabase/functions/create-vendor-product-checkout/index.ts').read_text(encoding='utf-8')
+    assert 'FESTIVAL_REFUNDS_ENABLED' in refund_source
+    assert 'FESTIVAL_EMAIL_DELIVERY_ENABLED' in Path('supabase/functions/dispatch-festival-notifications/index.ts').read_text(encoding='utf-8')
+    assert 'const ACTIVATION_HOLD = true' in app_source
     assert 'refund.processed' in webhook_source and 'refund.failed' in webhook_source
     assert 'passport_stamp_awarded:true' in Path("supabase/functions/scan-ticket/index.ts").read_text(encoding="utf-8")
     assert "Connect Instagram</button>" in app_source
