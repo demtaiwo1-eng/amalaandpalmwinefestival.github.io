@@ -120,3 +120,54 @@
 .ecosystem-disclaimer{font-size:10px;line-height:1.6;color:#d8b9a8;margin:15px 0 0}
 @media(max-width:900px){.ecosystem-grid{grid-template-columns:1fr 1fr}.culture-card{grid-column:1/-1;min-height:300px}}
 @media(max-width:600px){.ecosystem-heading{display:block}.ecosystem-follow{display:inline-block;margin-top:20px}.ecosystem-grid{grid-template-columns:1fr}.culture-card{grid-column:auto}.ecosystem-card{min-height:unset}.sponsor-invite{display:block;padding:23px}.sponsor-invite .btn{display:inline-block;margin-top:18px}}
+
+/* Food court and vendor storefronts */
+.marketplace-section{background:linear-gradient(180deg,#fffaf1,#fffdf8)}
+.marketplace-toolbar{display:grid;grid-template-columns:minmax(180px,1fr) minmax(150px,.6fr) auto;gap:10px;align-items:end;padding:18px;background:#f7ead7;border:1px solid #ead8bf;border-radius:18px;margin:25px 0}
+.marketplace-toolbar label{font-size:11px;font-weight:900;color:var(--wine);display:grid;gap:6px}
+.market-plan-link{background:var(--wine);color:white;padding:12px 16px;border-radius:999px;font-size:12px;font-weight:900;white-space:nowrap}
+.market-plan-link span{display:inline-grid;place-items:center;margin-left:5px;width:22px;height:22px;border-radius:50%;background:var(--gold);color:var(--wine)}
+.marketplace-subhead{display:flex;justify-content:space-between;align-items:end;margin:35px 0 16px}
+.marketplace-subhead h3{font:700 30px Georgia,serif;margin:10px 0 4px;color:var(--wine)}
+.marketplace-subhead .notice{max-width:700px;margin:0}
+.vendor-showcase-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:20px}
+.shop-card{background:#fff;border:1px solid var(--line);border-radius:22px;overflow:hidden;box-shadow:var(--shadow);min-width:0}
+.shop-card[hidden]{display:none!important}
+.shop-cover{min-height:190px;padding:24px;display:flex;flex-direction:column;justify-content:center;gap:7px;color:#fff7e9;position:relative;overflow:hidden}
+.shop-cover:after{content:"";position:absolute;width:220px;height:220px;border:1px solid #ffffff45;border-radius:50%;right:-35px;bottom:-125px;box-shadow:0 0 0 24px #ffffff0d,0 0 0 52px #ffffff0a}
+.shop-cover-wine{background:linear-gradient(125deg,#32130f,#7b2d20 65%,#b05a2e)}
+.shop-cover-gold{background:linear-gradient(125deg,#724019,#c17a2d 58%,#e9b65e)}
+.shop-cover-green{background:linear-gradient(125deg,#1c4535,#47734b 60%,#a1a65b)}
+.shop-cover-orange{background:linear-gradient(125deg,#6e2a1c,#b54e26 60%,#d58a37)}
+.shop-cover-kicker{font-size:10px;letter-spacing:.16em;text-transform:uppercase;font-weight:900;color:#ffe2a5}
+.shop-cover strong{font:700 clamp(28px,4vw,44px)/.92 Georgia,serif;letter-spacing:-.03em;max-width:80%;position:relative;z-index:1}
+.shop-cover small{font-size:11px;letter-spacing:.06em;color:#ffedda}
+.shop-card-body{padding:22px}
+.shop-card-top{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap}
+.shop-status{font-size:10px;color:#78604d;font-weight:800}
+.shop-card h3{font:700 27px Georgia,serif;color:var(--wine);margin:14px 0 6px}
+.shop-card p{font-size:13px;line-height:1.6;color:var(--muted)}
+.shop-menu{border:1px solid var(--line);border-radius:14px;padding:14px;margin:15px 0}
+.shop-menu>b{display:block;font-size:11px;color:var(--wine);letter-spacing:.08em;text-transform:uppercase;margin-bottom:8px}
+.shop-menu>div{display:flex;justify-content:space-between;gap:12px;padding:9px 0;border-top:1px solid #f1e6d9;font-size:12px}
+.shop-menu>div strong{color:var(--wine);white-space:nowrap}
+.shop-menu del{color:#9a8678;font-size:10px;margin-right:5px}
+.shop-menu small{display:block;color:var(--muted);font-size:10px;margin-top:4px}
+.shop-offer{background:#fff2d6;color:#78421c;border:1px solid #f1d7a2;border-radius:12px;padding:11px 13px;font-size:11px;font-weight:800;line-height:1.5}
+.shop-actions{display:flex;gap:9px;flex-wrap:wrap;margin-top:15px}
+.shop-actions .btn{font-size:11px;padding:11px 14px}
+.shop-contact{font-size:11px!important;margin:14px 0 0}
+.shop-contact a{color:var(--wine);font-weight:900}
+.shop-loading{grid-column:1/-1}
+.food-plan-panel{margin-top:28px;background:linear-gradient(120deg,#32130f,#6d281d);border-radius:22px;padding:25px;color:#fff5e6}
+.food-plan-panel h3{font:700 32px Georgia,serif;margin:9px 0}
+.food-plan-panel .notice{color:#e9cdbb}
+.food-plan-items{display:grid;gap:8px;margin-top:15px}
+.food-plan-item{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:12px 14px;background:#ffffff12;border:1px solid #ffffff24;border-radius:12px}
+.food-plan-item strong{display:block;color:#fff7e9;font-size:13px}
+.food-plan-item small{display:block;color:#e6c8b5;font-size:10px;margin-top:4px}
+.food-plan-item button{border:1px solid var(--line);background:#fff7eb;color:var(--wine);border-radius:999px;padding:7px 10px;font-size:10px;font-weight:900}
+.marketplace-category-strip{display:flex;gap:9px;flex-wrap:wrap;margin-top:22px}
+.marketplace-category-strip span{background:#f5e6d1;border-radius:999px;padding:9px 13px;font-size:11px;font-weight:800;color:var(--wine)}
+@media(max-width:760px){.vendor-showcase-grid{grid-template-columns:1fr}.marketplace-toolbar{grid-template-columns:1fr 1fr}.market-plan-link{grid-column:1/-1;text-align:center}}
+@media(max-width:520px){.marketplace-toolbar{grid-template-columns:1fr}.shop-card-body{padding:17px}.shop-actions{display:grid;grid-template-columns:1fr}.shop-actions .btn{width:100%;text-align:center}}
