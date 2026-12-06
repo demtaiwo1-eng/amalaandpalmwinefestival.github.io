@@ -216,3 +216,11 @@
 
 .shop-promo-code{display:block;margin:12px 0;padding:10px 12px;background:rgba(107,36,25,.06);border-radius:10px;font-size:.9rem}
 .shop-promo-code input{display:block;width:100%;margin-top:6px}
+
+.apf-announcement-strip{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:12px;padding:16px clamp(16px,4vw,48px);background:var(--cream,#f7f1e8)}
+.apf-announcement{border-left:4px solid var(--gold,#c99a3b);background:#fff;padding:14px 16px;border-radius:10px;box-shadow:0 6px 18px rgba(40,20,10,.06)}
+.apf-announcement strong{display:block;color:var(--wine,#6b2419);margin-bottom:6px}
+.apf-announcement p{margin:0;line-height:1.5;color:#3f3029}
+.apf-announcement-important{border-left-color:#b53a2d}
+.apf-announcement-offer{border-left-color:#2f7b54}
+#apfAnnouncementManager .apf-actions{align-items:center;flex-wrap:wrap}
