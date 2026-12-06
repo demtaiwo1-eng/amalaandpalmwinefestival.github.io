@@ -233,8 +233,13 @@
       location.href=data.authorization_url;
 
     if(vendor.status==="approved"){
-      panel.insertAdjacentHTML("beforeend","<section class='apf-live-card'><h3>Food Passport vendor scanner</h3><p class='apf-muted'>Ask the guest to show their five-minute Food Passport QR from the guest portal.</p><form id='apfVendorPassportScan'><label>Guest QR token<textarea name='token' required></textarea></label><button class='btn'>Award vendor stamp</button><p id='apfVendorPassportResult' class='apf-message'></p></form></section>");
+      panel.insertAdjacentHTML("beforeend","<section class='apf-live-card'><h3>Food Passport vendor scanner</h3><p class='apf-muted'>Ask the guest to show their five-minute Food Passport QR from the guest portal. Scan it with your camera or paste its token.</p><button type='button' id='apfStartPassportCamera' class='btn outline'>Scan guest QR with camera</button><div id='apfPassportReader'></div><form id='apfVendorPassportScan'><label>Guest QR token<textarea name='token' required></textarea></label><button class='btn'>Award vendor stamp</button><p id='apfVendorPassportResult' class='apf-message'></p></form></section>");
       $("apfVendorPassportScan")?.addEventListener("submit",async e=>{e.preventDefault();const form=e.currentTarget,button=form.querySelector("button");button.disabled=true;const {data,error}=await client.functions.invoke("scan-food-passport",{body:{passport_token:String(new FormData(form).get("token")).trim()}});message($("apfVendorPassportResult"),error?.message||data?.error||(data?.success?"Stamp awarded.":"Could not award stamp."),!!error||!data?.success);button.disabled=false;if(data?.success)form.reset();});
+      $("apfStartPassportCamera")?.addEventListener("click",async()=>{
+        if(!window.Html5Qrcode){message($("apfVendorPassportResult"),"Camera scanner library did not load.",true);return;}
+        try{const scanner=new Html5Qrcode("apfPassportReader");await scanner.start({facingMode:"environment"},{fps:10,qrbox:{width:220,height:220}},async decoded=>{await scanner.stop();$("apfVendorPassportScan").elements.namedItem("token").value=decoded;$("apfVendorPassportScan").requestSubmit();},()=>{});}
+        catch(err){message($("apfVendorPassportResult"),err.message||"Camera access failed.",true);}
+      });
     }
     });
   }
