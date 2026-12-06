@@ -67,4 +67,4 @@ The Paystack webhook endpoint is `https://wrbnvennrmrcgxdqvyoq.supabase.co/funct
 
 ## Database migrations
 
-The dedicated project currently contains 28 public tables. Row Level Security is enabled on all 28 tables. The migrations in `supabase/migrations` are the change history for team administration, delegated RLS permissions, promotions, audit logging and announcements.
+The dedicated project uses Row Level Security on its public application tables. Encrypted OAuth tokens and short-lived OAuth state are stored in the private schema, with table-level access revoked from API roles and server-only SECURITY DEFINER RPCs as the controlled access path. The migrations in `supabase/migrations` are the authoritative change history for team administration, delegated RLS permissions, promotions, audit logging, announcements and wallet circulation.

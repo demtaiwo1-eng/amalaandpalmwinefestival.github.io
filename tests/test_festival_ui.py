@@ -139,6 +139,12 @@ try:
     assert "festival_wallet_ledger" in wallet_migration and "balance_kobo" in wallet_migration
     assert "private.has_permission('finance.read')" in wallet_migration  # Finance readers can view wallet and settlement reports
     assert "read own or finance wallet receipts" in wallet_migration and "private.has_permission('finance.read')" in wallet_migration
+    private_security = Path("supabase/migrations/202612072033_private_oauth_storage_rls.sql").read_text(encoding="utf-8")
+    assert private_security.count("enable row level security") == 2
+    assert "revoke all on table private.social_tokens" in private_security
+    assert "revoke all on table private.oauth_states" in private_security
+    assert "alter table private.social_tokens enable row level security" in Path("supabase/schema.sql").read_text(encoding="utf-8")
+    assert "alter table private.oauth_states enable row level security" in Path("supabase/schema.sql").read_text(encoding="utf-8")
     assert 'href="#vendors">Open food marketplace' not in Path("index.html").read_text(encoding="utf-8")
     home_source = Path("index.html").read_text(encoding="utf-8")
     marketplace_source = Path("assets/marketplace.js").read_text(encoding="utf-8")
