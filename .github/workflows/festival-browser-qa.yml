@@ -35,5 +35,6 @@ jobs:
         run: |
           node --check assets/app.js
           node --check assets/festival-experience.js
+          node --check assets/marketplace.js
       - name: Run Chromium and Selenium checks
         run: python tests/test_festival_ui.py
