@@ -80,6 +80,13 @@
         }catch(err){form.querySelector(".apf-message").textContent=err.message||"Could not send booking request.";}
         finally{submit.disabled=false;}
       }));
+      target.querySelectorAll("[data-buy-product]").forEach(btn=>btn.addEventListener("click",async()=>{
+        const user=await currentUser();if(!user){$("apfNavAuth")?.click();alert("Sign in to place a paid order.");return;}
+        const qty=Math.max(1,Math.min(20,Number(target.querySelector('[data-qty="'+btn.dataset.buyProduct+'"]')?.value||1)));
+        btn.disabled=true;
+        try{const {data,error}=await db.functions.invoke("create-vendor-product-checkout",{body:{vendor_id:btn.dataset.vendorId,items:[{product_id:btn.dataset.buyProduct,quantity:qty}]}});if(error)throw error;if(!data?.authorization_url)throw new Error(data?.error||"Payment checkout unavailable");location.href=data.authorization_url;}
+        catch(err){alert(err.message||"Could not start checkout.");btn.disabled=false;}
+      }));
       filterDirectory();
     }catch(error){target.innerHTML='<article class="shop-card shop-loading"><div class="shop-card-body"><strong>Festival shops could not load.</strong><p class="notice">'+escapeHtml(error.message||"Database error")+'</p></div></article>';}
   }
