@@ -75,7 +75,12 @@ try:
     driver.execute_script("arguments[0].open = false; arguments[1].open = false", nav_dropdown, cuisine_dropdown)
     audio = driver.find_element(By.ID, "festivalAudio")
     assert driver.execute_script("return arguments[0].loop", audio)
-    assert "Wale%20Waves" in audio.get_attribute("src")
+    audio_src = audio.get_attribute("src")
+    assert audio_src.startswith("https://raw.githubusercontent.com/demtaiwo1-eng/amalaandpalmwinefestival/main/")
+    assert "A%26PF%5B1%5D.mp3" in audio_src
+    WebDriverWait(driver, 20).until(lambda d: d.execute_script(
+        "const a=document.getElementById('festivalAudio'); return !!a && a.readyState >= 1 && Number.isFinite(a.duration) && a.duration > 0"
+    ))
     assert driver.find_element(By.ID, "musicButton").is_displayed()
     stop_button = driver.find_element(By.ID, "musicStop")
     assert stop_button.is_displayed()
