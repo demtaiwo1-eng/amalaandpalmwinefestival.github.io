@@ -323,3 +323,12 @@ body.marketplace-open{overflow:hidden;}
 .music-player-main>.music-stop:hover{background:#f5dfc2}
 .music-player-main>button:focus-visible{outline:3px solid var(--orange);outline-offset:3px}
 @media(max-width:420px){.music-player{right:10px;bottom:10px;width:calc(100vw - 20px)}.music-player-main{gap:7px}.music-player-main>.music-stop{width:32px;height:32px;flex-basis:32px}}
+
+/* Festival wallet and receipt verification */
+.apf-wallet-balance{display:flex;justify-content:space-between;align-items:center;gap:14px;flex-wrap:wrap;padding:18px;border-radius:14px;background:linear-gradient(120deg,#542016,#7d3524);color:#fff8ec;margin:12px 0}
+.apf-wallet-balance strong{font-size:clamp(25px,4vw,38px);color:#ffe0a0}
+.apf-wallet-number{font-size:1.35rem;font-weight:900;letter-spacing:.08em;overflow-wrap:anywhere}
+.apf-wallet-bank-list{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:10px}
+.apf-wallet-bank-list .apf-live-card{margin:0;background:var(--cream,#fbf5eb)}
+.apf-festival-wallet .form-grid{margin-top:16px}
+.apf-festival-wallet input[type=file]{max-width:100%}
