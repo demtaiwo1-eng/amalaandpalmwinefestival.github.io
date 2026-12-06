@@ -77,6 +77,12 @@ try:
     assert driver.execute_script("return arguments[0].loop", audio)
     assert "Wale%20Waves" in audio.get_attribute("src")
     assert driver.find_element(By.ID, "musicButton").is_displayed()
+    stop_button = driver.find_element(By.ID, "musicStop")
+    assert stop_button.is_displayed()
+    assert stop_button.get_attribute("aria-label") == "Stop Wale Waves music"
+    experience_source = Path("assets/festival-experience.js").read_text(encoding="utf-8")
+    assert 'stop.addEventListener("click"' in experience_source
+    assert 'audio.currentTime = 0' in experience_source
 
     # Marketing source and social import must remain Instagram-only.
     app_source = Path("assets/app.js").read_text(encoding="utf-8")
