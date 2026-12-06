@@ -106,3 +106,13 @@ The landing page uses Instagram's official embed script for the official festiva
 ## Festival overview and expanded Lagos marketplace
 
 The landing page now has a Festival at a Glance overview and an expanded public discovery directory. Public listings cover Nigerian restaurants and caterers, small-chops/grills, palm-wine and other refreshments, bakeries/desserts, juice makers and event food suppliers across Lagos Mainland and Island locations. Listings are prospects, not confirmed festival exhibitors, sponsors or endorsed partners. Their menu highlights are not a substitute for a current vendor quotation. Prices are shown only where a dated public menu was found (for example, Beccah's Kitchen menu updated November 2026); all other prices and festival discounts must be confirmed directly. Sources used for discovery include OwambePros, Celevend, TrustAm, BusyBuddies, BukaFinder and individual public business profiles. Contact details and locations should be reconfirmed before booking.
+
+
+## Event Command Centre, reviews and rewards
+
+- Guests can create event plans with event type, date, venue, guest count, budget range and requirements. Plans and planning tasks are private to the guest and authorized festival staff.
+- Approved vendors can view a privacy-limited list of open event briefs and send quotations. Guests can compare quotations and accept one; accepting a quote updates the plan to planning and closes competing open quotations.
+- Customers can review a vendor only after a verified paid order is marked completed. Reviews enter moderation before appearing publicly.
+- A loyalty wallet awards 1 point per ₦1,000 of verified ticket or marketplace spending. The database transaction ledger prevents duplicate rewards if payment status updates are replayed.
+- Apply migrations `202612070013_event_planning_loyalty_reviews.sql` and `202612070014_approved_vendor_event_plan_leads.sql` to an existing project. Fresh installations include the same SQL in `supabase/schema.sql`.
+- These features still require end-to-end browser testing with real guest and approved vendor accounts. Rewards are a points ledger only; redemption catalogues, cash-equivalent rewards and referral bonuses are not yet enabled.
