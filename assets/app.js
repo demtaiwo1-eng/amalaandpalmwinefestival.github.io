@@ -69,6 +69,14 @@
     currentProfile=null;
     if(user){const {data}=await client.from("profiles").select("id,display_name,phone,role").eq("id",user.id).maybeSingle();currentProfile=data;}
     addNavAuth();const b=$("apfNavAuth");if(b)b.textContent=user?(currentProfile?.display_name||user.email.split("@")[0])+" · Sign out":"Sign in";
+    const inviteToken=new URLSearchParams(location.search).get("team_invite");
+    if(user&&inviteToken&&!window.__apfInviteClaiming){
+      window.__apfInviteClaiming=true;
+      const {error:inviteError}=await client.rpc("accept_festival_team_invite",{p_token:inviteToken});
+      if(!inviteError){const cleanUrl=new URL(location.href);cleanUrl.searchParams.delete("team_invite");history.replaceState({},document.title,cleanUrl.pathname+cleanUrl.hash);alert("Your festival team invitation has been accepted. Sign out and back in if your access menu does not update immediately.");}
+      else alert("The festival invitation could not be accepted: "+inviteError.message);
+      window.__apfInviteClaiming=false;
+    }
   }
   if(client){
     client.auth.onAuthStateChange((_event,session)=>{currentUser=session?.user||null;setTimeout(refreshSession,0);});
