@@ -1451,3 +1451,9 @@ end $$;
 revoke all on function private.notify_food_passport_stamp() from public,anon,authenticated;
 drop trigger if exists notify_food_passport_stamp on public.food_passport_stamps;
 create trigger notify_food_passport_stamp after insert on public.food_passport_stamps for each row execute function private.notify_food_passport_stamp();
+
+-- Fresh-install equivalent of public reward listing policy hardening.
+drop policy if exists "public read active loyalty rewards" on public.loyalty_rewards;
+create policy "public read active loyalty rewards" on public.loyalty_rewards
+for select to anon,authenticated
+using(is_active=true and (starts_at is null or starts_at<=now()) and (ends_at is null or ends_at>now()));
