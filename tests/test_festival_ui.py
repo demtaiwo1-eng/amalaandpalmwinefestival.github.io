@@ -30,7 +30,12 @@ try:
     assert driver.find_element(By.ID, "tickets").is_displayed()
     assert driver.find_element(By.ID, "portals").is_displayed()
     assert driver.find_element(By.ID, "news").is_displayed()
-    assert len(driver.find_elements(By.CSS_SELECTOR, "#festivalNewsGrid .news-card")) >= 3
+    assert len(driver.find_elements(By.CSS_SELECTOR, "#festivalNewsGrid .instagram-source-card")) >= 4
+    assert len(driver.find_elements(By.CSS_SELECTOR, ".apf-instagram-embed")) >= 5
+    assert "DgczMJ4oM9F" in driver.page_source
+    assert "DgkDprhCIxA" in driver.page_source
+    assert "DgnLzikCMX7" in driver.page_source
+    assert driver.find_element(By.ID, "festivalCommunityStories").is_displayed()
     nav_dropdown = driver.find_element(By.CSS_SELECTOR, ".nav-dropdown")
     driver.execute_script("arguments[0].open = true", nav_dropdown)
     assert driver.find_element(By.CSS_SELECTOR, ".nav-dropdown-menu a[href='#news']").is_displayed()
@@ -76,6 +81,6 @@ try:
     overflow = driver.execute_script("return document.documentElement.scrollWidth > window.innerWidth + 2")
     assert not overflow, "Mobile layout has horizontal overflow"
 
-    print("PASS: festival news, Instagram story surface, dropdown navigation, Wale Waves repeat player, portals, account modal and mobile layout")
+    print("PASS: official Instagram embeds, editorial news surface, dropdown navigation, Wale Waves repeat player, portals, account modal and mobile layout")
 finally:
     driver.quit()
