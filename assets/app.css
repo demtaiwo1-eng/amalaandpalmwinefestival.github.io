@@ -202,3 +202,5 @@
 .shop-contact{overflow-wrap:anywhere;word-break:break-word}
 .shop-cover strong{overflow-wrap:anywhere;word-break:normal}
 .marketplace-category-strip span{max-width:100%;white-space:normal}
+
+@media(max-width:560px){.nav .apf-auth-button{display:none!important}}
