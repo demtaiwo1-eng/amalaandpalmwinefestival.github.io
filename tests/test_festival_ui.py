@@ -36,14 +36,15 @@ try:
     vendor_category = wait.until(EC.presence_of_element_located((By.CSS_SELECTOR, "#vendorForm select")))
     categories = [option.text for option in vendor_category.find_elements(By.TAG_NAME, "option")]
     assert "Nigerian cuisine" in categories and "West African cuisine" in categories
-    driver.execute_script("closePortal()")
-
-    auth = wait.until(EC.element_to_be_clickable((By.ID, "apfNavAuth")))
-    auth.click()
+    auth_modal = driver.find_element(By.ID, "apfAuthModal")
+    if not auth_modal.is_displayed():
+        auth = wait.until(EC.element_to_be_clickable((By.ID, "apfNavAuth")))
+        auth.click()
     wait.until(EC.visibility_of_element_located((By.ID, "apfAuthModal")))
     assert driver.find_element(By.ID, "apfAuthTitle").text
 
     driver.find_element(By.CSS_SELECTOR, "#apfAuthModal .apf-close").click()
+    driver.execute_script("closePortal()")
     driver.set_window_size(390, 844)
     time.sleep(0.5)
     overflow = driver.execute_script("return document.documentElement.scrollWidth > window.innerWidth + 2")
