@@ -36,7 +36,7 @@ try:
     assert len(driver.find_elements(By.CSS_SELECTOR, ".cuisine-grid .cuisine-card")) >= 6
     portal_dropdown = driver.find_element(By.CSS_SELECTOR, ".portal-dropdown")
     driver.execute_script("arguments[0].open = true", portal_dropdown)
-    driver.execute_script("arguments[0].open = false; arguments[1].open = false; arguments[2].open = false", nav_dropdown, cuisine_dropdown, portal_dropdown)
+    driver.execute_script("arguments[0].open = false; arguments[1].open = false", nav_dropdown, cuisine_dropdown)
     audio = driver.find_element(By.ID, "festivalAudio")
     assert driver.execute_script("return arguments[0].loop", audio)
     assert "Wale%20Waves" in audio.get_attribute("src")
@@ -60,6 +60,7 @@ try:
 
     driver.find_element(By.CSS_SELECTOR, "#apfAuthModal .apf-close").click()
     driver.execute_script("closePortal()")
+    driver.execute_script("arguments[0].open = false", portal_dropdown)
     driver.set_window_size(390, 844)
     time.sleep(0.5)
     overflow = driver.execute_script("return document.documentElement.scrollWidth > window.innerWidth + 2")
