@@ -32,6 +32,8 @@ jobs:
             sleep 1
           done
       - name: Check JavaScript syntax
-        run: node --check assets/app.js
+        run: |
+          node --check assets/app.js
+          node --check assets/festival-experience.js
       - name: Run Chromium and Selenium checks
         run: python tests/test_festival_ui.py
