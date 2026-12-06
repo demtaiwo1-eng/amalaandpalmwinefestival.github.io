@@ -21,6 +21,8 @@ try:
     assert driver.find_element(By.ID, "experience").is_displayed()
     cuisines = driver.find_element(By.ID, "cuisines")
     assert cuisines.is_displayed()
+    cuisine_dropdown = driver.find_element(By.CSS_SELECTOR, ".cuisine-dropdown")
+    driver.execute_script("arguments[0].open = true", cuisine_dropdown)
     assert all(country in cuisines.text for country in ["Nigeria", "Ghana", "Senegal", "North African", "Central African", "Southern Africa"])
     assert driver.find_element(By.ID, "program").is_displayed()
     assert driver.find_element(By.ID, "vendors").is_displayed()
@@ -31,8 +33,6 @@ try:
     nav_dropdown = driver.find_element(By.CSS_SELECTOR, ".nav-dropdown")
     driver.execute_script("arguments[0].open = true", nav_dropdown)
     assert driver.find_element(By.CSS_SELECTOR, ".nav-dropdown-menu a[href='#news']").is_displayed()
-    cuisine_dropdown = driver.find_element(By.CSS_SELECTOR, ".cuisine-dropdown")
-    driver.execute_script("arguments[0].open = true", cuisine_dropdown)
     assert len(driver.find_elements(By.CSS_SELECTOR, ".cuisine-grid .cuisine-card")) >= 6
     driver.execute_script("arguments[0].open = false; arguments[1].open = false; arguments[2].open = false", nav_dropdown, cuisine_dropdown, portal_dropdown)
     audio = driver.find_element(By.ID, "festivalAudio")
