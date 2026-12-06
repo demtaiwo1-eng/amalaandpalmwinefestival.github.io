@@ -9,7 +9,7 @@ Festival activation is intentionally on hold. The following backend flags must r
 - `FESTIVAL_REFUNDS_ENABLED`
 - `FESTIVAL_EMAIL_DELIVERY_ENABLED`
 
-The checkout, refund and email Edge Functions reject requests while their respective flags are disabled. Do not create live payment or refund transactions, send outbound email, or connect production social accounts during this hold. Continue development and safe browser/source tests only.
+The checkout, refund and email Edge Functions reject requests while their respective flags are disabled. Each also has a hard-coded `ACTIVATION_HOLD = true` server-side lock, so an existing environment value cannot override this hold. Do not create live payment or refund transactions, send outbound email, or connect production social accounts during this hold. Continue development and safe browser/source tests only.
 
 ## Owner account activation
 
