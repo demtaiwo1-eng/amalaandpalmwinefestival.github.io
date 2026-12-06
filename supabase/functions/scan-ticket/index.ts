@@ -35,6 +35,7 @@ Deno.serve(async(req:Request)=>{
     }
     const {data:ticketOwner}=await admin.from("tickets").select("user_id").eq("id",ticketId).single();
     if(ticketOwner?.user_id) await admin.from("food_passport_stamps").upsert({user_id:ticketOwner.user_id,event_id:used.event_id,stamp_key:"festival-entry",stamp_name:"Festival entry",source:"ticket_checkin",issued_by:user.id},{onConflict:"user_id,event_id,stamp_key",ignoreDuplicates:true});
+    await fetch(`${url}/functions/v1/dispatch-festival-notifications`,{method:"POST",headers:{Authorization:`Bearer ${service}`,apikey:service}});
     return Response.json({valid:true,checked_in:true,ticket_number:used.ticket_number,event_id:used.event_id,passport_stamp_awarded:true},{headers:cors});
   }catch{return Response.json({error:"scanner_error"},{status:400,headers:cors});}
 });
