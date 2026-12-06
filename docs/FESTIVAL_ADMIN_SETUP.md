@@ -50,7 +50,9 @@ The payment Edge Functions are deployed. Before live payments can succeed, confi
 - `APP_ORIGIN=https://demtaiwo1-eng.github.io`
 - optionally `PAYSTACK_CALLBACK_URL` to a suitable return page
 
-Configure `QR_SIGNING_SECRET` before generating or scanning ticket QR codes. Use a long random secret and keep it in Supabase secrets only.\n\nFor vendor Instagram connection, also configure `META_APP_ID`, `META_APP_SECRET`, `META_GRAPH_VERSION`, `META_REDIRECT_URI` (the `social-oauth-callback` function URL), and `SOCIAL_TOKEN_ENCRYPTION_KEY` (a base64-encoded 32-byte key). Configure the matching redirect URL and required permissions in the Meta developer dashboard. The social connection endpoints are deployed, but Instagram connection remains unavailable until these values and Meta app permissions are configured.
+Configure `QR_SIGNING_SECRET` before generating or scanning ticket QR codes. Use a long random secret and keep it in Supabase secrets only.
+
+For vendor Instagram connection, also configure `META_APP_ID`, `META_APP_SECRET`, `META_GRAPH_VERSION`, `META_REDIRECT_URI` (the `social-oauth-callback` function URL), and `SOCIAL_TOKEN_ENCRYPTION_KEY` (a base64-encoded 32-byte key). Configure the matching redirect URL and required permissions in the Meta developer dashboard. The social connection endpoints are deployed, but Instagram connection remains unavailable until these values and Meta app permissions are configured.
 
 The Paystack webhook endpoint is `https://wrbnvennrmrcgxdqvyoq.supabase.co/functions/v1/paystack-webhook`. Add that endpoint in Paystack and subscribe to successful and failed charge events. The webhook independently verifies each transaction before marking orders paid.
 
