@@ -254,3 +254,19 @@
 .music-reopen{display:none;position:fixed;right:18px;bottom:18px;z-index:40;border:0;border-radius:999px;padding:12px 17px;background:var(--wine);color:white;font-weight:900;box-shadow:0 12px 35px #29130f35}
 .music-reopen.visible{display:block}
 @media(max-width:560px){.music-player{right:10px;bottom:10px}.music-player.music-maximized{right:10px;bottom:10px}.music-reopen{right:10px;bottom:10px}}
+
+/* Compact the first screen so the navigation and festival content appear immediately */
+body>.topline{padding:5px 12px;font-size:10px;line-height:1.35;letter-spacing:.08em}
+body>.nav{padding:7px max(4vw,14px);min-height:62px;gap:12px}
+body>.nav .brand-logo{width:176px;max-height:46px}
+body>.nav .festival-menu>summary{min-height:38px;padding:8px 13px}
+body>.nav>.btn{padding:10px 15px}
+body>.hero{padding:34px max(5vw,18px) 38px;min-height:0}
+body>.hero .hero-layout{gap:clamp(18px,3vw,38px)}
+body>.hero .hero-inner{max-width:700px}
+body>.hero .hero h1{margin:10px 0;font-size:clamp(42px,6.4vw,76px)}
+body>.hero .hero p{margin:10px 0;font-size:15px;line-height:1.6}
+body>.hero .hero-note{margin-top:18px}
+body>.hero .hero-creative{padding:10px}
+@media(max-width:900px){body>.hero{padding:28px 20px 32px}body>.hero .hero-layout{gap:18px}}
+@media(max-width:560px){body>.topline{font-size:9px;padding:5px 8px}body>.nav{min-height:56px;padding:6px 12px}body>.nav .brand-logo{width:148px;max-height:40px}body>.hero{padding:22px 16px 28px}body>.hero h1{font-size:clamp(39px,12vw,54px)}body>.hero .hero-creative{max-width:100%}}
