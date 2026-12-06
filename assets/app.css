@@ -59,4 +59,4 @@
 .music-volume input{padding:0;accent-color:var(--wine)}
 .music-extra .notice{margin:8px 0 0;font-size:10px}
 @media(max-width:850px){.news-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
-@media(max-width:560px){.news-grid{grid-template-columns:1fr}.news-art{min-height:155px}.nav-dropdown-menu{right:-90px}.music-player{right:10px;bottom:10px}.footer-dropdown{width:100%}}
+@media(max-width:560px){.news-grid{grid-template-columns:1fr}.news-art{min-height:155px}.nav-dropdown-menu{right:0}.music-player{right:10px;bottom:10px}.footer-dropdown{width:100%}}
