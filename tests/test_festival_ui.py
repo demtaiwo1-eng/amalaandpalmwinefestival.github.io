@@ -75,7 +75,12 @@ try:
     driver.execute_script("arguments[0].open = false; arguments[1].open = false", nav_dropdown, cuisine_dropdown)
     audio = driver.find_element(By.ID, "festivalAudio")
     assert driver.execute_script("return arguments[0].loop", audio)
-    assert "Wale%20Waves" in audio.get_attribute("src")
+    audio_src = audio.get_attribute("src")
+    assert audio_src.startswith("https://raw.githubusercontent.com/demtaiwo1-eng/amalaandpalmwinefestival/main/")
+    assert "A%26PF%5B1%5D.mp3" in audio_src
+    WebDriverWait(driver, 20).until(lambda d: d.execute_script(
+        "const a=document.getElementById('festivalAudio'); return !!a && a.readyState >= 1 && Number.isFinite(a.duration) && a.duration > 0"
+    ))
     assert driver.find_element(By.ID, "musicButton").is_displayed()
     stop_button = driver.find_element(By.ID, "musicStop")
     assert stop_button.is_displayed()
@@ -123,14 +128,17 @@ try:
     assert "apfArtistTipForm" in app_source and "tip_festival_performer" in app_source
     assert "apfVendorWalletOps" in app_source and "festival_wallet_vendor_balances" in app_source
     assert "performerWalletPortal" in app_source and "festival_wallet_artist_tips" in app_source
+    wallet_migration = Path("supabase/migrations/202612071805_festival_wallet_manual_topups.sql").read_text(encoding="utf-8")
     circulation_migration = Path("supabase/migrations/202612072030_festival_wallet_circulation.sql").read_text(encoding="utf-8")
     assert "private.tip_festival_performer" in circulation_migration
     assert "private.redeem_festival_wallet_payment" in wallet_migration
+    assert "'artist_tip'" in wallet_migration  # Performer tips must be accepted by the wallet ledger constraint
     assert "vendor owners read their wallet payments" in circulation_migration
     assert "apfWalletTopupForm" in app_source and "apfWalletReceivingForm" in app_source
-    wallet_migration = Path("supabase/migrations/202612071805_festival_wallet_manual_topups.sql").read_text(encoding="utf-8")
     assert "private.review_festival_wallet_topup" in wallet_migration and "finance.refund" in wallet_migration
     assert "festival_wallet_ledger" in wallet_migration and "balance_kobo" in wallet_migration
+    assert "private.has_permission('finance.read')" in wallet_migration  # Finance readers can view wallet and settlement reports
+    assert "read own or finance wallet receipts" in wallet_migration and "private.has_permission('finance.read')" in wallet_migration
     assert 'href="#vendors">Open food marketplace' not in Path("index.html").read_text(encoding="utf-8")
     home_source = Path("index.html").read_text(encoding="utf-8")
     marketplace_source = Path("assets/marketplace.js").read_text(encoding="utf-8")
