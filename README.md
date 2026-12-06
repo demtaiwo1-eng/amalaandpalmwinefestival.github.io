@@ -131,3 +131,6 @@ Referral implementation: migrations `202612070016_referrals_and_rewards.sql` and
 - New Edge Functions: `food-passport-qr`, `scan-food-passport`, `process-payment-refund`, and `dispatch-festival-notifications`. Existing `scan-ticket` and `paystack-webhook` now award stamps and process refund webhooks.
 - Existing deployments need migrations `202612071800_food_passport_rewards_refunds_notifications.sql`, `202612071801_notification_and_refund_permission_hardening.sql`, and `202612071802_food_passport_stamp_notifications.sql`. The same SQL is included at the end of `supabase/schema.sql` for new installations.
 - Real-money refunds are deliberately not simulated in production. Test the refund lifecycle with a Paystack test-mode transaction and a test key before enabling live refunds. Browser smoke tests do not replace authenticated end-to-end tests with a guest, approved vendor and finance-enabled organizer account.
+
+
+Paystack webhook endpoint for the festival project: `https://wrbnvennrmrcgxdqvyoq.supabase.co/functions/v1/paystack-webhook`. Confirm this URL is configured in the Paystack dashboard so the signed `charge.success`, `refund.pending`, `refund.processing`, `refund.failed`, and `refund.processed` events reach the project. Use Paystack test mode for the end-to-end refund test before enabling live refunds.
