@@ -1600,7 +1600,7 @@ alter table public.festival_wallet_artist_balances enable row level security;
 alter table public.festival_wallet_artist_tips enable row level security;
 grant select on public.festival_wallet_artist_balances,public.festival_wallet_artist_tips to authenticated;
 create policy "performers and finance read artist balances" on public.festival_wallet_artist_balances for select to authenticated using(user_id=auth.uid() or private.has_permission('finance.read') or private.has_permission('finance.refund'));
-create policy "guest and performer read tips" on public.festival_wallet_artist_tips for select to authenticated using(guest_user_id=auth.uid() or exists(select 1 from public.festival_wallet_artist_balances b where b.performer_application_id=performer_application_id and b.user_id=auth.uid()) or private.has_permission('finance.read') or private.has_permission('finance.refund'));
+create policy "guest and performer read tips" on public.festival_wallet_artist_tips for select to authenticated using(guest_user_id=auth.uid() or exists(select 1 from public.festival_wallet_artist_balances b where b.performer_application_id=festival_wallet_artist_tips.performer_application_id and b.user_id=auth.uid()) or private.has_permission('finance.read') or private.has_permission('finance.refund'));
 
 create or replace function private.tip_festival_performer(p_performer_application_id uuid,p_amount_kobo bigint,p_message text default null)
 returns text language plpgsql security definer set search_path='' as $$
