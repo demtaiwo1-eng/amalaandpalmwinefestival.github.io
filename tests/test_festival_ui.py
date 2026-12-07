@@ -62,6 +62,19 @@ try:
     assert "not labelled as a paid sponsorship" in partners.text
     assert driver.find_element(By.CSS_SELECTOR, '.sponsor-invite a[href*="instagram.com/amala_and_palmwine_festival"]')
     assert len(driver.find_elements(By.CSS_SELECTOR, "#festivalNewsGrid .instagram-source-card")) >= 4
+    instagram_rail = driver.find_element(By.ID, "festivalNewsGrid")
+    assert instagram_rail.get_attribute("role") == "region"
+    rail_metrics = driver.execute_script("""
+      const rail = arguments[0], cards = [...rail.querySelectorAll('.instagram-source-card')];
+      return {overflow: rail.scrollWidth > rail.clientWidth,
+              horizontal: getComputedStyle(rail).overflowX,
+              cardCount: cards.length,
+              cardWidth: cards[0]?.getBoundingClientRect().width || 0,
+              railWidth: rail.clientWidth};
+    """, instagram_rail)
+    assert rail_metrics["overflow"], f"Instagram cards should scroll horizontally: {rail_metrics}"
+    assert rail_metrics["horizontal"] in ("auto", "scroll"), rail_metrics
+    assert rail_metrics["cardCount"] >= 4 and rail_metrics["cardWidth"] > 250, rail_metrics
     assert len(driver.find_elements(By.CSS_SELECTOR, ".apf-instagram-embed")) >= 5
     assert "DgczMJ4oM9F" in driver.page_source
     assert "DgkDprhCIxA" in driver.page_source
