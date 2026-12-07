@@ -419,3 +419,14 @@ body.marketplace-open{overflow:hidden;}
     max-width:360px;
   }
 }
+
+
+#festivalNewsGrid .instagram-card-caption{
+  margin:12px 14px 10px;
+  color:var(--text, #34251d);
+  font-size:.94rem;
+  line-height:1.55;
+}
+#festivalNewsGrid .instagram-card-foot{
+  margin-top:auto;
+}
